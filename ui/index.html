@@ -1,0 +1,1501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0B10">
+<title>Unsnooze</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { margin: 0; font-size: 14px; }
+/* Layout: one dark phone column lit from behind. List screen, ringing screen and result screen swap in place; the editor and settings slide over as full-height sheets. The glow starts cool teal and heats to crimson as snoozes pile up. */
+@property --glow { syntax: '<color>'; inherits: true; initial-value: #35E0C8; }
+@property --pow { syntax: '<number>'; inherits: true; initial-value: 22; }
+
+/* ---------- tokens ---------- */
+:root {
+  color-scheme: dark;
+  --bg: #0A0B10;
+  --surface: #13151D;
+  --surface-2: #1A1D27;
+  --bone: #F4EFE8;
+  --muted: #9EA2B0;
+  --line: rgba(244, 239, 232, .12);
+  --line-strong: rgba(244, 239, 232, .24);
+  --good: #35E0C8;
+  --on-good: #04211D;
+  --danger: #FF6B6B;
+  --glow: #35E0C8;
+  --pow: 22;
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  transition: --glow .9s ease, --pow .9s ease;
+}
+
+/* ---------- page ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+body {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(80% 48% at 50% 26%, color-mix(in srgb, var(--glow) calc(var(--pow) * 1%), transparent), transparent 72%),
+    radial-gradient(120% 40% at 50% 112%, color-mix(in srgb, var(--glow) calc(var(--pow) * .55%), transparent), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: var(--bone);
+  font-family: var(--font-body);
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(0, 0, 0, .6) 100%);
+}
+.app {
+  position: relative; z-index: 1;
+  flex: 1; display: flex; flex-direction: column;
+  width: 100%; max-width: 440px; margin: 0 auto;
+  padding-block: 20px 104px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.screen { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2 { margin: 0; font-family: var(--font-display); font-weight: 900; text-transform: uppercase; }
+.mono { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.mono.glow { color: var(--glow); }
+.note { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.55; }
+
+/* ---------- controls ---------- */
+.btn {
+  display: block; width: 100%; min-height: 56px; padding: 12px 16px; border: 0; border-radius: 6px; cursor: pointer;
+  font-family: var(--font-display); font-weight: 900; font-size: 1.4rem; letter-spacing: .1em; text-transform: uppercase;
+}
+.btn:focus-visible, .icon-btn:focus-visible, .chip:focus-visible, .day:focus-visible, .switch:focus-visible, .link:focus-visible,
+.alarm-main:focus-visible, .text:focus-visible, .big-time:focus-visible, input[type="range"]:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
+.primary { background: var(--good); color: var(--on-good); box-shadow: 0 12px 40px -14px var(--good); }
+.ghost { background: transparent; color: var(--bone); border: 1.5px solid var(--line-strong); font-size: 1.1rem; }
+.danger { background: transparent; color: var(--danger); border: 1.5px solid rgba(255, 107, 107, .4); font-size: 1.1rem; }
+.icon-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--bone);
+  display: grid; place-items: center; cursor: pointer;
+}
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--glow); font: 600 .95rem var(--font-body); cursor: pointer; }
+.switch {
+  flex: none; position: relative; width: 52px; height: 30px; border: 0; border-radius: 15px; background: #2A2E3B; cursor: pointer; transition: background-color .2s;
+}
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--bone); transition: transform .2s; }
+.switch[aria-checked="true"] { background: var(--good); }
+.switch[aria-checked="true"]::after { transform: translateX(22px); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid var(--line-strong); background: transparent; color: var(--bone);
+  font: 500 .88rem var(--font-body); cursor: pointer;
+}
+.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-good); font-weight: 600; }
+.text {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--surface-2); color: var(--bone); font: 1rem var(--font-body);
+}
+input[type="range"] { width: 100%; accent-color: var(--good); }
+.big-time {
+  display: block; width: 100%; min-width: 0; margin: 2px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  -webkit-appearance: none; appearance: none; text-align: left;
+  color: var(--bone); font-family: var(--font-display); font-weight: 900; line-height: .92;
+  font-size: clamp(3.2rem, 18vw, 5rem); font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  text-shadow: 0 0 60px color-mix(in srgb, var(--glow) 55%, transparent);
+}
+.big-time::-webkit-calendar-picker-indicator { display: none; }
+
+/* ---------- alarm list ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.top h1 { font-size: 2.2rem; letter-spacing: .12em; }
+.top-actions { display: flex; gap: 8px; }
+.next { display: flex; flex-direction: column; gap: 4px; padding-block: 6px 2px; }
+.next-main {
+  margin: 0; font-family: var(--font-display); font-weight: 900; line-height: .95; text-transform: uppercase;
+  font-size: clamp(3.4rem, 20vw, 5.2rem); text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+.next-sub { margin: 0; color: var(--muted); font-size: .95rem; }
+.alarms { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.alarm { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.alarm-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px;
+}
+.alarm-time { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); }
+.alarm-time b { font-weight: 900; font-size: 3rem; line-height: .95; font-variant-numeric: tabular-nums; }
+.alarm-time small { font-family: var(--font-mono); font-size: .8rem; letter-spacing: .1em; color: var(--muted); }
+.alarm-meta { display: block; font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alarm-days { display: flex; gap: 8px; font-family: var(--font-mono); font-size: .7rem; }
+.alarm-days .d { width: 14px; text-align: center; color: rgba(244, 239, 232, .32); }
+.alarm-days .d.on { color: var(--good); font-weight: 500; }
+.alarm.off .alarm-time, .alarm.off .alarm-meta, .alarm.off .alarm-days { opacity: .45; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 14px; }
+
+/* ---------- sheets ---------- */
+.sheet {
+  position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--bg);
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet-inner { max-width: 440px; margin: 0 auto; padding-block: 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-head h2 { font-size: 1.9rem; letter-spacing: .1em; }
+.hero { min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.days { display: flex; justify-content: space-between; gap: 6px; }
+.day {
+  flex: 1 1 0; min-width: 0; max-width: 46px; aspect-ratio: 1 / 1; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--line-strong); background: transparent; color: var(--bone); font: 600 .95rem var(--font-body); cursor: pointer;
+}
+.day[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-good); }
+.group { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.group > .row + .row { border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; min-width: 0; }
+.row.stack { flex-direction: column; align-items: stretch; gap: 12px; }
+.row.split { padding: 0; }
+.row > div { min-width: 0; }
+.row-label { font-size: 1rem; }
+.row-hint { margin: 2px 0 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
+
+/* ---------- ringing ---------- */
+#active { justify-content: center; gap: 14px; }
+.meter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.meter { display: flex; gap: 5px; }
+.meter span { width: 28px; height: 6px; border-radius: 1px; background: var(--line-strong); transition: background-color .4s, box-shadow .4s; }
+.meter span.on { background: var(--glow); box-shadow: 0 0 12px var(--glow); }
+.ring-label { margin: 0; text-align: center; color: var(--bone); }
+.clock {
+  text-align: center; font-family: var(--font-display); font-weight: 900; line-height: .9;
+  font-size: clamp(4.4rem, 25vw, 6.8rem); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+.clock .ap { margin-left: 8px; font-family: var(--font-mono); font-size: 1rem; letter-spacing: .12em; color: var(--muted); text-shadow: none; }
+.face-wrap { position: relative; width: 140px; height: 140px; margin: 2px auto; }
+.face { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--glow) 60%, transparent)); }
+.ring { position: absolute; inset: 0; border: 2px solid var(--glow); border-radius: 50%; opacity: 0; pointer-events: none; }
+.ringing .ring { animation: ping 1.7s ease-out infinite; }
+.ringing .ring.r2 { animation-delay: .85s; }
+@keyframes ping { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.3); opacity: 0; } }
+.msg {
+  --msg-size: clamp(2.1rem, 10.5vw, 3rem);
+  margin: 0; min-height: calc(var(--msg-size) * 2.9); display: flex; align-items: center; justify-content: center; text-align: center;
+  font-family: var(--font-display); font-weight: 900; font-size: var(--msg-size); line-height: .98; letter-spacing: .01em;
+  text-transform: uppercase; text-wrap: balance;
+}
+.msg.swap { animation: slam .38s cubic-bezier(.2, .9, .25, 1.15); }
+@keyframes slam { 0% { transform: scale(1.22) translateY(10px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.stats { margin: 0; text-align: center; min-height: 1.2em; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+.actions { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+.snooze { color: #fff; min-height: 52px; font-size: 1.2rem; transition: background-color .6s; }
+.snooze:disabled { cursor: default; }
+#active.slam { animation: shake .45s linear; }
+@keyframes shake {
+  0%, 100% { transform: none; } 12% { transform: translate(-9px, 3px); } 28% { transform: translate(8px, -3px); }
+  44% { transform: translate(-6px, 2px); } 60% { transform: translate(5px, -2px); } 78% { transform: translate(-2px, 1px); }
+}
+#flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0; background: var(--glow); }
+#flash.go { animation: flash .6s ease-out; }
+@keyframes flash { 0% { opacity: .45; } 100% { opacity: 0; } }
+
+/* ---------- result ---------- */
+#done { justify-content: center; text-align: center; gap: 16px; }
+#done .big {
+  margin: 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(2.8rem, 15vw, 4.4rem); line-height: .95;
+  text-transform: uppercase; text-wrap: balance; text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+#done .mono { color: var(--glow); }
+
+/* ---------- toast ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); z-index: 30; max-width: min(90vw, 400px);
+  padding: 12px 18px; border-radius: 999px; background: var(--bone); color: var(--bg); font: 600 .9rem var(--font-body); text-align: center;
+  opacity: 0; transform: translate(-50%, 16px); pointer-events: none; transition: opacity .25s, transform .25s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- tab bar ---------- */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center;
+  padding-top: 6px; padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+}
+.tabs-inner { display: flex; width: 100%; max-width: 440px; }
+.tab {
+  flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: none; border: 0; border-radius: 8px; color: var(--muted); font: 500 .72rem var(--font-body); letter-spacing: .04em; cursor: pointer;
+}
+.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab[aria-current="page"] { color: var(--glow); }
+.tab:focus-visible, .row-btn:focus-visible, .sound-row:focus-visible, .filebtn:focus-within, .tm-inputs input:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.icon-btn.small { width: 36px; height: 36px; }
+.icon-btn.small svg { width: 16px; height: 16px; }
+
+/* ---------- rows that open something ---------- */
+.row-btn { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-value { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: .95rem; }
+.row-value span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 15ch; }
+#citySheet { z-index: 21; }
+#sounds { z-index: 22; }
+.filebtn { display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+
+/* ---------- sound picker ---------- */
+.sound-item { display: flex; align-items: center; gap: 4px; }
+.sound-item + .sound-item { border-top: 1px solid var(--line); }
+.sound-item .icon-btn { margin-right: 12px; }
+.sound-row {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+}
+.sound-row > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sound-row b { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sound-row small { color: var(--muted); font-size: .82rem; }
+.sound-row .tick { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+.sound-row[aria-checked="true"] .tick { background: var(--good); border-color: var(--good); box-shadow: inset 0 0 0 4px var(--surface); }
+
+/* ---------- world clock ---------- */
+.analog { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 4px; }
+.analog svg { width: min(56vw, 210px); height: auto; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--glow) 40%, transparent)); }
+.cities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.city { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.city-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.city-info b { font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; letter-spacing: .04em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-info span { color: var(--muted); font-size: .88rem; }
+.city-time { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.city-time b { font-weight: 900; font-size: 2.4rem; line-height: 1; }
+.city-time small { font-family: var(--font-mono); font-size: .75rem; letter-spacing: .1em; color: var(--muted); }
+
+/* ---------- stopwatch ---------- */
+.sw-face { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-block: 20px 8px; }
+.sw-time {
+  margin: 0; font-family: var(--font-display); font-weight: 900; line-height: .9; font-size: clamp(3.8rem, 21vw, 6rem);
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
+}
+.sw-actions { display: flex; gap: 12px; }
+.sw-actions .btn { flex: 1; }
+.stop { background: var(--danger); color: #2A0808; }
+.laps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.laps li { display: grid; grid-template-columns: 4.5rem 1fr 1fr; gap: 8px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.laps .lap-t { font-weight: 600; }
+.laps .best .lap-t { color: var(--good); }
+.laps .worst .lap-t { color: var(--danger); }
+.laps .total { text-align: right; color: var(--muted); }
+
+/* ---------- timer ---------- */
+.tm-panel { display: flex; flex-direction: column; gap: 18px; }
+.tm-inputs { display: flex; align-items: flex-start; justify-content: center; gap: 6px; padding-block: 12px 4px; }
+.tm-inputs label { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tm-inputs input {
+  width: 1.7em; padding: 0; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0; background: transparent; color: var(--bone);
+  text-align: center; font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 19vw, 5rem); line-height: 1.05; -moz-appearance: textfield; appearance: textfield;
+}
+.tm-inputs input::-webkit-outer-spin-button, .tm-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tm-inputs i { font-style: normal; font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 19vw, 5rem); line-height: 1.05; color: var(--muted); }
+.tm-dial { position: relative; width: min(76vw, 300px); aspect-ratio: 1 / 1; margin: 8px auto 0; }
+.tm-dial svg { display: block; width: 100%; height: 100%; }
+.tm-dial .track { fill: none; stroke: var(--line-strong); stroke-width: 7; }
+.tm-dial .arc { fill: none; stroke: var(--glow); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 565.5; stroke-dashoffset: 0; filter: drop-shadow(0 0 8px var(--glow)); transition: stroke-dashoffset .25s linear; }
+.tm-dial.low .arc { stroke: var(--danger); }
+.tm-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.tm-readout p { margin: 0; }
+#tmLeft { font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 18vw, 4.8rem); line-height: .95; font-variant-numeric: tabular-nums; }
+#tmRun[data-mode="done"] #tmCancel, #tmRun[data-mode="done"] #tmPlus { display: none; }
+#tmRun[data-mode="done"] #tmLeft { color: var(--danger); animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { #tmRun[data-mode="done"] #tmLeft { animation: none; } .tm-dial .arc { transition: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ringing .ring, .msg.swap, #active.slam, #flash.go { animation: none; }
+  :root, .meter span, .snooze, .switch, .switch::after, #toast { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<main class="app">
+  <section id="list" class="screen">
+    <header class="top">
+      <h1>Alarm</h1>
+      <div class="top-actions">
+        <button class="icon-btn" id="add" type="button" aria-label="Add alarm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="icon-btn" id="openSettings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+      </div>
+    </header>
+    <div class="next">
+      <span class="mono glow">Next alarm</span>
+      <p class="next-main" id="nextMain">All off</p>
+      <p class="next-sub" id="nextSub"></p>
+      <button class="link" id="skip" type="button" hidden>Skip once</button>
+    </div>
+    <ul class="alarms" id="alarms"></ul>
+    <button id="test" class="btn ghost" type="button">Try it: ring in 5 seconds</button>
+    <p class="note" id="bgNote">Each snooze can be shorter than the last, and a limit stops them. Keep this app open with the screen on.</p>
+  </section>
+
+  <section id="world" class="screen" hidden>
+    <header class="top">
+      <h1>World clock</h1>
+      <div class="top-actions"><button class="icon-btn" id="addCity" type="button" aria-label="Add city"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </header>
+    <div class="analog">
+      <svg id="analog" viewBox="0 0 200 200" role="img" aria-label="Analog clock showing your local time">
+        <circle cx="100" cy="100" r="96" fill="#10141B" stroke="var(--line-strong)" stroke-width="2"/>
+        <g id="ticks"></g>
+        <line id="hH" x1="100" y1="100" x2="100" y2="58" stroke="#F4EFE8" stroke-width="6" stroke-linecap="round"/>
+        <line id="hM" x1="100" y1="100" x2="100" y2="34" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
+        <line id="hS" x1="100" y1="112" x2="100" y2="26" stroke="var(--glow)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="5" fill="var(--glow)"/>
+      </svg>
+      <p class="mono glow" id="localLine"></p>
+    </div>
+    <ul class="cities" id="cities"></ul>
+  </section>
+
+  <section id="stopwatch" class="screen" hidden>
+    <header class="top"><h1>Stopwatch</h1></header>
+    <div class="sw-face">
+      <p class="sw-time" id="swTime" role="timer">00:00.00</p>
+      <p class="mono glow" id="swState">Ready</p>
+    </div>
+    <div class="sw-actions">
+      <button class="btn ghost" id="swLap" type="button" disabled>Lap</button>
+      <button class="btn primary" id="swGo" type="button">Start</button>
+    </div>
+    <ol class="laps" id="laps" aria-label="Laps"></ol>
+  </section>
+
+  <section id="timer" class="screen" hidden>
+    <header class="top"><h1>Timer</h1></header>
+    <div id="tmSetup" class="tm-panel">
+      <div class="tm-inputs" role="group" aria-label="Timer length">
+        <label><input id="tmH" type="number" inputmode="numeric" min="0" max="99" value="0" aria-label="Hours"><span class="mono">hours</span></label><i aria-hidden="true">:</i>
+        <label><input id="tmM" type="number" inputmode="numeric" min="0" max="59" value="5" aria-label="Minutes"><span class="mono">min</span></label><i aria-hidden="true">:</i>
+        <label><input id="tmS" type="number" inputmode="numeric" min="0" max="59" value="0" aria-label="Seconds"><span class="mono">sec</span></label>
+      </div>
+      <div class="chips" id="tmPresets"></div>
+      <div class="group">
+        <button class="row row-btn" id="tmSoundBtn" type="button"><span class="row-label">Timer sound</span><span class="row-value"><span id="tmSoundVal">Chimes</span><span aria-hidden="true">&rsaquo;</span></span></button>
+      </div>
+      <button class="btn primary" id="tmStart" type="button">Start</button>
+    </div>
+    <div id="tmRun" class="tm-panel" data-mode="running" hidden>
+      <div class="tm-dial" id="tmDial">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="90"/><circle class="arc" id="tmArc" cx="100" cy="100" r="90" transform="rotate(-90 100 100)"/></svg>
+        <div class="tm-readout"><p id="tmLeft">05:00</p><p class="mono" id="tmState">Counting down</p></div>
+      </div>
+      <button class="link" id="tmPlus" type="button" style="align-self:center">Add 1 minute</button>
+      <div class="sw-actions">
+        <button class="btn ghost" id="tmCancel" type="button">Cancel</button>
+        <button class="btn primary" id="tmPause" type="button">Pause</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="active" class="screen" hidden>
+    <div class="meter-row">
+      <span class="mono">Disappointment</span>
+      <div class="meter" id="meter" role="img" aria-label="Disappointment level 0 of 6"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+    <p class="mono ring-label" id="ringLabel">Alarm</p>
+    <div class="clock" id="clock">00:00</div>
+    <div class="face-wrap">
+      <i class="ring"></i><i class="ring r2"></i>
+      <svg class="face" viewBox="0 0 120 120" role="img" aria-label="A face that grows more unimpressed with every snooze">
+        <circle cx="60" cy="60" r="56" fill="#10141B" stroke="var(--glow)" stroke-width="2.5"/>
+        <circle cx="44" cy="54" r="8" fill="#F4EFE8"/>
+        <circle cx="76" cy="54" r="8" fill="#F4EFE8"/>
+        <rect class="lid" x="35" y="45" width="18" height="0" fill="#10141B"/>
+        <rect class="lid" x="67" y="45" width="18" height="0" fill="#10141B"/>
+        <line id="browL" x1="32" y1="36" x2="55" y2="36" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
+        <line id="browR" x1="65" y1="36" x2="88" y2="36" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
+        <path id="mouth" d="M 40 88 Q 60 96 80 88" fill="none" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <p class="stats mono" id="stats"></p>
+    <div class="actions">
+      <button id="up" class="btn primary" type="button">I'm up</button>
+      <button id="snooze" class="btn snooze" type="button">Snooze 5 min</button>
+    </div>
+  </section>
+
+  <section id="done" class="screen" hidden>
+    <p class="big" id="doneMsg"></p>
+    <p class="mono" id="doneSub"></p>
+    <button id="back" class="btn primary" type="button">Back to alarms</button>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="Clock sections">
+  <div class="tabs-inner">
+    <button class="tab" type="button" data-tab="list" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>Alarm</button>
+    <button class="tab" type="button" data-tab="world"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>World clock</button>
+    <button class="tab" type="button" data-tab="stopwatch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 10v4l2 2M9.5 3h5M12 3v4"/></svg>Stopwatch</button>
+    <button class="tab" type="button" data-tab="timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l-2.4 2.3A4 4 0 0 0 8 17.5V21M16 3v3.5a4 4 0 0 1-1.6 3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/></svg>Timer</button>
+  </div>
+</nav>
+
+<div class="sheet" id="editor" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="edTitle">Add alarm</h2>
+      <button class="icon-btn" id="edClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="hero">
+      <label class="mono" for="edTime">Time</label>
+      <input type="time" id="edTime" class="big-time" value="07:00">
+      <p class="mono glow" id="edSummary"></p>
+    </div>
+    <div class="field">
+      <span class="mono">Repeat</span>
+      <div class="days" id="edDays" role="group" aria-label="Repeat on"></div>
+      <div class="chips" id="edPresets"></div>
+    </div>
+    <div class="field">
+      <label class="mono" for="edLabel">Name</label>
+      <input class="text" id="edLabel" type="text" maxlength="24" placeholder="Alarm name" autocomplete="off">
+    </div>
+    <div class="group">
+      <button class="row row-btn" id="edSoundBtn" type="button"><span class="row-label">Alarm sound</span><span class="row-value"><span id="edSoundVal">Beacon</span><span aria-hidden="true">&rsaquo;</span></span></button>
+      <div class="row stack">
+        <div class="row split"><span class="row-label">Volume</span><span class="mono" id="edVolVal">80%</span></div>
+        <input type="range" id="edVol" min="10" max="100" step="5" value="80" aria-label="Volume">
+      </div>
+      <div class="row"><span class="row-label">Vibration</span><button class="switch" id="edVib" type="button" role="switch" aria-checked="true" aria-label="Vibration"></button></div>
+    </div>
+    <div class="group">
+      <div class="row"><span class="row-label">Snooze</span><button class="switch" id="edSnz" type="button" role="switch" aria-checked="true" aria-label="Snooze"></button></div>
+      <div class="row stack snz-row"><span class="mono" id="everyLbl">Interval</span><div class="chips" id="edEvery" role="radiogroup" aria-labelledby="everyLbl"></div></div>
+      <div class="row stack snz-row"><span class="mono" id="maxLbl">Allow up to</span><div class="chips" id="edMax" role="radiogroup" aria-labelledby="maxLbl"></div></div>
+      <div class="row snz-row">
+        <div><span class="row-label">Each snooze gets shorter</span><p class="row-hint" id="snzPreview"></p></div>
+        <button class="switch" id="edShrink" type="button" role="switch" aria-checked="true" aria-label="Each snooze gets shorter"></button>
+      </div>
+    </div>
+    <button class="btn primary" id="edSave" type="button">Save</button>
+    <button class="btn danger" id="edDelete" type="button" hidden>Delete alarm</button>
+  </div>
+</div>
+
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="stTitle" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="stTitle">Settings</h2>
+      <button class="icon-btn" id="stClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="group">
+      <div class="row"><span class="row-label">24-hour clock</span><button class="switch" id="st24" type="button" role="switch" aria-checked="false" aria-label="24-hour clock"></button></div>
+      <div class="row stack"><span class="mono" id="silLbl">Silence alarm after</span><div class="chips" id="stSilence" role="radiogroup" aria-labelledby="silLbl"></div></div>
+      <div class="row">
+        <div><span class="row-label">Demo speed</span><p class="row-hint">A snooze lasts 8 seconds and a ringing alarm silences itself after 30 seconds, so you can try everything quickly.</p></div>
+        <button class="switch" id="stDemo" type="button" role="switch" aria-checked="true" aria-label="Demo speed"></button>
+      </div>
+    </div>
+    <p class="note">If nobody answers, the alarm goes quiet after the time above and counts as slept through. Alarms are saved in this browser.</p>
+    <button class="btn primary" id="stDone" type="button">Done</button>
+  </div>
+</div>
+
+<div class="sheet" id="citySheet" role="dialog" aria-modal="true" aria-labelledby="ctTitle" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="ctTitle">Add city</h2>
+      <button class="icon-btn" id="ctClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <input class="text" id="citySearch" type="search" placeholder="Search cities" autocomplete="off" aria-label="Search cities">
+    <div class="group" id="cityList"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sounds" role="dialog" aria-modal="true" aria-labelledby="sndTitle" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sndTitle">Alarm sound</h2>
+      <button class="icon-btn" id="sndClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="field"><span class="mono">Built in</span><div class="group" id="soundBuiltin" role="radiogroup" aria-label="Built-in sounds"></div></div>
+    <div class="field">
+      <span class="mono">My sounds</span>
+      <div class="group" id="soundCustom" role="radiogroup" aria-label="My sounds"></div>
+      <label class="btn ghost filebtn" for="soundFile">Add from this device</label>
+      <input class="sr-only" type="file" id="soundFile" accept="audio/*">
+      <p class="note">Pick any audio file (MP3, M4A, WAV or OGG) up to 8 MB. It stays in this browser and loops while the alarm rings.</p>
+    </div>
+    <button class="btn primary" id="sndDone" type="button">Done</button>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="flash" aria-hidden="true"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement;
+  var KEY = 'unsnooze-v2';
+  var DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  var DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var PRESETS = [['Weekdays', [1, 2, 3, 4, 5]], ['Weekends', [0, 6]], ['Every day', [0, 1, 2, 3, 4, 5, 6]]];
+  var POOL = {
+    0: ["Good morning. Today is yours to use.", "Rise and shine. Everything you planned is waiting.", "It's time. You know what you're getting up for."],
+    1: ["Oh. Okay.", "Five more minutes of what, exactly?", "Sure. The day can wait, I guess.", "I had a good feeling about you today.", "Really? Already?", "Noted. Not impressed, but noted.", "Mm. That's one."],
+    2: ["That's {n} snoozes. I'm counting.", "I'm not mad. Just disappointed.", "Your future self is rolling their eyes.", "Remember the plan you made last night? Me neither.", "Wow. Bold choice.", "The sun did its part. Your turn.", "Another one. Fascinating."],
+    3: ["I'm just a clock, and even I expected more.", "Whatever. I'll be here.", "I stopped keeping score. It was a lot.", "Honestly, I'm tired too. Of this.", "We both know how this ends.", "Sigh.", "{n} snoozes. I'm out of words."],
+    last: ["That's every snooze you had. No more.", "Out of snoozes. Now what?", "You used them all. Impressive, really."]
+  };
+  var GLOW = ['#35E0C8', '#E9C45A', '#FF9B3D', '#FF5C2B', '#F3262F', '#D4123F'];
+  var SNZ = ['#3A4252', '#6E3A44', '#9A2C36', '#B8202A', '#CC1A22', '#DC1414'];
+  var MOUTH = [8, 2, -4, -8, -11, -14];
+  var DEMO_SNOOZE_MS = 8000, DEMO_SILENCE_MS = 30000;
+
+  /* ---------- state ---------- */
+  var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' } };
+  var st = { mode: 'idle', cur: null, snoozes: 0, lost: 0, snoozeEnd: 0, ringStart: 0, recent: [] };
+  var face = { lid: 0, s: MOUTH[0], b: 0 };
+  var ctx = null, master = null, wake = null, testAt = 0, lastClock = '', worldKey = '', ed = null, toastTimer = null, delTimer = null, retStack = [];
+
+  function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function makeAlarm(over) {
+    var a = { id: uid(), time: '07:00', label: '', days: [], on: true, sound: 'Beacon', vol: 80, vib: true,
+      snooze: { on: true, every: 5, max: 5, shrink: true }, armedAt: 0, lastFired: 0, skipTs: 0 };
+    for (var k in over) a[k] = over[k];
+    return a;
+  }
+  function load() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY));
+      if (o && o.alarms) { store.alarms = o.alarms; if (o.world) store.world = o.world; for (var k in (o.settings || {})) store.settings[k] = o.settings[k]; return true; }
+    } catch (e) {}
+    return false;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  function byId(id) { for (var i = 0; i < store.alarms.length; i++) if (store.alarms[i].id === id) return store.alarms[i]; return null; }
+  function seed() {
+    var h12; try { h12 = Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) {}
+    store.settings.h24 = h12 === false;
+    store.alarms = [
+      makeAlarm({ time: '06:30', label: 'Wake up', days: [1, 2, 3, 4, 5] }),
+      makeAlarm({ time: '05:45', label: 'Run', days: [6], on: false, sound: 'Siren' }),
+      makeAlarm({ time: '08:30', label: 'Weekend', days: [0, 6], on: false, sound: 'Chimes', vol: 60 })
+    ];
+  }
+
+  /* ---------- helpers ---------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmtTime(hhmm) {
+    var p = hhmm.split(':'), h = +p[0], m = p[1];
+    if (store.settings.h24) return { t: pad(h) + ':' + m, ap: '' };
+    return { t: (h % 12 || 12) + ':' + m, ap: h < 12 ? 'AM' : 'PM' };
+  }
+  function sameDays(a, b) { return a.slice().sort().join() === b.slice().sort().join(); }
+  function repeatText(days) {
+    if (!days.length) return 'Once';
+    if (days.length === 7) return 'Every day';
+    if (sameDays(days, [1, 2, 3, 4, 5])) return 'Mon-Fri';
+    if (sameDays(days, [0, 6])) return 'Sat, Sun';
+    return [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return days.indexOf(d) >= 0; }).map(function (d) { return DAYN[d]; }).join(', ');
+  }
+  function dayLabel(ts) {
+    var d = new Date(ts), n = new Date();
+    var diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+    return DAYN[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()];
+  }
+  function longDur(ms) {
+    var m = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60, out = [];
+    if (d) out.push(d + (d > 1 ? ' days' : ' day'));
+    if (h) out.push(h + (h > 1 ? ' hours' : ' hour'));
+    if (mm && !d) out.push(mm + (mm > 1 ? ' minutes' : ' minute'));
+    return out.join(' ');
+  }
+  function shortDur(ms) {
+    var m = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + mm + 'm' : mm + 'm';
+  }
+  function nextOcc(a, from) {
+    var p = a.time.split(':');
+    for (var i = 0; i < 15; i++) {
+      var d = new Date(from); d.setDate(d.getDate() + i); d.setHours(+p[0], +p[1], 0, 0);
+      var ts = d.getTime();
+      if (ts <= from) continue;
+      if (a.days.length && a.days.indexOf(d.getDay()) < 0) continue;
+      if (a.skipTs === ts) continue;
+      return ts;
+    }
+    return 0;
+  }
+  function nextAlarm() {
+    var now = Date.now(), best = null;
+    store.alarms.forEach(function (a) {
+      if (!a.on) return;
+      var ts = nextOcc(a, now);
+      if (ts && (!best || ts < best.ts)) best = { a: a, ts: ts };
+    });
+    return best;
+  }
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+  function show(id) {
+    ['list', 'world', 'stopwatch', 'timer', 'active', 'done'].forEach(function (s) { $(s).hidden = s !== id; });
+    $('tabs').hidden = id === 'active' || id === 'done';
+    window.scrollTo(0, 0);
+  }
+  function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
+
+  /* ---------- sound ---------- */
+  function ensureAudio() {
+    try {
+      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.connect(ctx.destination); }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { ctx = null; }
+  }
+  function tone(freq, start, dur, type, vol, endFreq) {
+    if (!ctx) return;
+    var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + start;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (endFreq) o.frequency.linearRampToValueAtTime(endFreq, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  var SND = {
+    Beacon: { cycle: 1100, play: function () { tone(880, 0, .16, 'square', .08); tone(880, .22, .16, 'square', .08); tone(880, .44, .16, 'square', .08); } },
+    Chimes: { cycle: 1800, play: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * .2, .7, 'sine', .16); }); } },
+    Siren: { cycle: 1200, play: function () { tone(620, 0, .55, 'sawtooth', .06, 1000); tone(1000, .55, .55, 'sawtooth', .06, 620); } },
+    Pulse: { cycle: 760, play: function () { tone(220, 0, .14, 'square', .12); tone(220, .24, .14, 'square', .12); } },
+    Digital: { cycle: 900, play: function () { [0, .14, .28, .42].forEach(function (t) { tone(1320, t, .08, 'triangle', .1); }); } },
+    Marimba: { cycle: 1500, play: function () { [392, 523, 659, 523].forEach(function (f, i) { tone(f, i * .22, .5, 'triangle', .18); }); } },
+    Rise: { cycle: 1600, play: function () { tone(300, 0, 1.2, 'sine', .14, 900); tone(450, 0, 1.2, 'sine', .08, 1350); } },
+    Silent: { cycle: 1100, play: function () {} }
+  };
+  function playSound(name, vol) {
+    ensureAudio();
+    if (!ctx) return;
+    master.gain.value = Math.max(0.05, vol / 100);
+    (SND[name] || SND.Beacon).play();
+  }
+  function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+  /* custom sounds live in IndexedDB; decoded buffers are cached for the session */
+  var customs = [], buffers = {}, loops = {}, prevSrc = null, prevTimer = 0, dbp = null;
+  function isFile(v) { return typeof v === 'string' && v.indexOf('file:') === 0; }
+  function sndDb() {
+    if (!dbp) dbp = new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open('unsnooze', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('sounds', { keyPath: 'id' }); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      } catch (e) { rej(e); }
+    });
+    return dbp;
+  }
+  function sndTx(mode, fn) {
+    return sndDb().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction('sounds', mode), req = fn(t.objectStore('sounds'));
+        t.oncomplete = function () { res(req && req.result); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  function sndPut(rec) { return sndTx('readwrite', function (s) { return s.put(rec); }); }
+  function sndGet(id) { return sndTx('readonly', function (s) { return s.get(id); }); }
+  function sndAll() { return sndTx('readonly', function (s) { return s.getAll(); }); }
+  function sndDel(id) { return sndTx('readwrite', function (s) { return s.delete(id); }); }
+  function loadBuf(id) {
+    if (buffers[id]) return Promise.resolve(buffers[id]);
+    ensureAudio();
+    if (!ctx) return Promise.resolve(null);
+    return sndGet(id).then(function (rec) {
+      if (!rec) return null;
+      return ctx.decodeAudioData(rec.data.slice(0)).then(function (b) { buffers[id] = b; return b; });
+    }).catch(function () { return null; });
+  }
+  function stopPreview() {
+    clearTimeout(prevTimer);
+    try { if (prevSrc) prevSrc.stop(); } catch (e) {}
+    prevSrc = null;
+  }
+  function preview(v, vol) {
+    stopPreview(); ensureAudio();
+    if (!ctx) return;
+    if (!isFile(v)) { playSound(v, vol); return; }
+    loadBuf(v.slice(5)).then(function (buf) {
+      if (!buf) { toast("Can't play that file"); return; }
+      stopPreview();
+      master.gain.value = Math.max(0.05, vol / 100);
+      var src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(master); src.start();
+      prevSrc = src; prevTimer = setTimeout(stopPreview, 5000);
+    });
+  }
+  function builtinLoop(L, name, vol, vib) {
+    var s = SND[name] || SND.Beacon;
+    function burst() { playSound(name, vol); if (vib) vibrate([250, 120, 250]); }
+    burst(); L.iv = setInterval(burst, s.cycle);
+  }
+  function startLoop(slot, sound, vol, vib) {
+    stopLoop(slot);
+    var L = loops[slot] = { iv: 0, src: null, dead: false };
+    if (!isFile(sound)) { builtinLoop(L, sound, vol, vib); return; }
+    loadBuf(sound.slice(5)).then(function (buf) {
+      if (L.dead) return;
+      if (!buf) { builtinLoop(L, 'Beacon', vol, vib); return; }
+      master.gain.value = Math.max(0.05, vol / 100);
+      var src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true; src.connect(master); src.start();
+      L.src = src;
+      if (vib) { vibrate([250, 120, 250]); L.iv = setInterval(function () { vibrate([250, 120, 250]); }, 1100); }
+    });
+  }
+  function stopLoop(slot) {
+    var L = loops[slot];
+    if (!L) return;
+    L.dead = true; clearInterval(L.iv);
+    try { if (L.src) L.src.stop(); } catch (e) {}
+    loops[slot] = null; vibrate(0);
+  }
+  function startBeeping(a) { startLoop('alarm', a.sound, a.vol, a.vib); }
+  function stopBeeping() { stopLoop('alarm'); }
+  function womp() { ensureAudio(); if (master) master.gain.value = .8; tone(330, 0, .3, 'sine', .18, 300); tone(262, .32, .6, 'sine', .18, 196); }
+  function chime() { ensureAudio(); if (master) master.gain.value = .8; tone(523, 0, .25, 'sine', .15); tone(784, .2, .5, 'sine', .15); }
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && !wake && document.visibilityState === 'visible') {
+        navigator.wakeLock.request('screen').then(function (l) { wake = l; l.addEventListener('release', function () { wake = null; }); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- list ---------- */
+  function rowHtml(a) {
+    var f = fmtTime(a.time), now = Date.now(), rep = repeatText(a.days);
+    if (!a.days.length && a.on) { var ts = nextOcc(a, now); if (ts) rep = dayLabel(ts); }
+    var skipped = a.days.length && a.skipTs > now;
+    var meta = (a.label ? esc(a.label) + ' · ' : '') + esc(rep) + (skipped ? ' · Skipped once' : '');
+    var days = a.days.length ? '<span class="alarm-days" aria-hidden="true">' + DAYS.map(function (d, i) {
+      return '<span class="d' + (a.days.indexOf(i) >= 0 ? ' on' : '') + '">' + d + '</span>';
+    }).join('') + '</span>' : '';
+    var nm = f.t + (f.ap ? ' ' + f.ap : '');
+    return '<li class="alarm' + (a.on ? '' : ' off') + '" data-id="' + a.id + '">' +
+      '<button type="button" class="alarm-main" aria-label="Edit alarm ' + nm + (a.label ? ', ' + esc(a.label) : '') + '">' +
+      '<span class="alarm-time"><b>' + f.t + '</b><small>' + f.ap + '</small></span>' +
+      '<span class="alarm-meta">' + meta + '</span>' + days + '</button>' +
+      '<button type="button" class="switch" role="switch" aria-checked="' + a.on + '" aria-label="Alarm at ' + nm + '"></button></li>';
+  }
+  function render() {
+    var sorted = store.alarms.slice().sort(function (x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; });
+    $('alarms').innerHTML = sorted.length ? sorted.map(rowHtml).join('') : '<li class="empty">No alarms yet. Tap + to add one.</li>';
+    renderNext();
+    if (store.alarms.some(function (a) { return a.on; })) keepAwake();
+    nativeSync();
+  }
+  function renderNext() {
+    var n = nextAlarm();
+    if (!n) { setText($('nextMain'), 'All off'); setText($('nextSub'), 'No alarms are on'); $('skip').hidden = true; return; }
+    var f = fmtTime(n.a.time);
+    setText($('nextMain'), shortDur(n.ts - Date.now()));
+    setText($('nextSub'), dayLabel(n.ts) + ', ' + f.t + (f.ap ? ' ' + f.ap : '') + (n.a.label ? ' · ' + n.a.label : ''));
+    $('skip').hidden = !(n.a.days.length && !(n.a.skipTs > Date.now()));
+  }
+  function ringsIn(a) { var ts = nextOcc(a, Date.now()); return ts ? 'Alarm will ring in ' + longDur(ts - Date.now()) : ''; }
+
+  $('alarms').addEventListener('click', function (e) {
+    var li = e.target.closest('.alarm');
+    if (!li) return;
+    var a = byId(li.getAttribute('data-id'));
+    if (!a) return;
+    if (e.target.closest('.switch')) {
+      ensureAudio();
+      a.on = !a.on;
+      if (a.on) { a.armedAt = Date.now(); a.skipTs = 0; toast(ringsIn(a)); }
+      save(); render();
+    } else if (e.target.closest('.alarm-main')) {
+      openEditor(a.id);
+    }
+  });
+  $('skip').addEventListener('click', function () {
+    var n = nextAlarm();
+    if (!n || !n.a.days.length) return;
+    n.a.skipTs = n.ts; save(); render();
+    toast('Skipped ' + dayLabel(n.ts).toLowerCase() + '. It will ring the next time after that.');
+  });
+  $('add').addEventListener('click', function () { ensureAudio(); openEditor(null); });
+  $('test').addEventListener('click', function () {
+    ensureAudio();
+    testAt = testAt ? 0 : Date.now() + 5000;
+    if (!testAt) setText($('test'), 'Try it: ring in 5 seconds');
+  });
+
+  /* ---------- sheets ---------- */
+  function openSheet(id) { retStack.push(document.activeElement); $(id).hidden = false; var c = $(id).querySelector('.icon-btn'); if (c) c.focus(); }
+  function closeSheet(id) {
+    $(id).hidden = true;
+    if (id === 'sounds') stopPreview();
+    var r = retStack.pop();
+    if (r && r.focus && document.body.contains(r)) r.focus();
+  }
+  function closeAllSheets() { ['editor', 'settings', 'citySheet', 'sounds'].forEach(function (s) { $(s).hidden = true; }); retStack = []; stopPreview(); }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    ['sounds', 'citySheet', 'editor', 'settings'].some(function (id) { if ($(id).hidden) return false; closeSheet(id); return true; });
+  });
+  function bindSwitch(id, fn) {
+    $(id).addEventListener('click', function () {
+      var v = this.getAttribute('aria-checked') !== 'true';
+      this.setAttribute('aria-checked', String(v)); fn(v);
+    });
+  }
+  function setSwitch(id, v) { $(id).setAttribute('aria-checked', String(!!v)); }
+  function seg(cont, opts, val, fmt, onPick) {
+    cont.innerHTML = '';
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(o === val));
+      b.textContent = fmt ? fmt(o) : o;
+      b.addEventListener('click', function () {
+        var kids = cont.children;
+        for (var i = 0; i < kids.length; i++) kids[i].setAttribute('aria-checked', String(kids[i] === b));
+        onPick(o);
+      });
+      cont.appendChild(b);
+    });
+  }
+
+  /* ---------- editor ---------- */
+  function snoozeLen(s, n) { return s.shrink ? Math.max(1, Math.round(s.every * (1 - 0.2 * n))) : s.every; }
+  function updateSummary() {
+    var ts = nextOcc(ed.a, Date.now());
+    var rep = ed.a.days.length === 1 ? 'every ' + DAYN[ed.a.days[0]] : repeatText(ed.a.days);
+    setText($('edSummary'), ts ? 'Rings ' + dayLabel(ts).toLowerCase() + (ed.a.days.length ? ' · Repeats ' + rep : '') : '');
+  }
+  function updateSnoozeUi() {
+    var s = ed.a.snooze, rows = document.querySelectorAll('.snz-row');
+    for (var i = 0; i < rows.length; i++) rows[i].hidden = !s.on;
+    var lens = [], shown = Math.min(s.max, 6);
+    for (var n = 0; n < shown; n++) lens.push(snoozeLen(s, n));
+    setText($('snzPreview'), lens.join(', ') + (s.max > shown ? ', ...' : '') + ' min');
+  }
+  function refreshDays() {
+    var btns = $('edDays').children, i;
+    for (i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', String(ed.a.days.indexOf(i) >= 0));
+    var ch = $('edPresets').children;
+    for (i = 0; i < ch.length; i++) ch[i].setAttribute('aria-pressed', String(sameDays(ed.a.days, PRESETS[i][1])));
+    updateSummary();
+  }
+  function openEditor(id) {
+    var base = id ? byId(id) : makeAlarm();
+    ed = { id: id, a: JSON.parse(JSON.stringify(base)) };
+    ed.a.skipTs = 0;
+    $('edTitle').textContent = id ? 'Edit alarm' : 'Add alarm';
+    $('edTime').value = ed.a.time;
+    $('edLabel').value = ed.a.label;
+    $('edVol').value = ed.a.vol; setText($('edVolVal'), ed.a.vol + '%');
+    setSwitch('edVib', ed.a.vib); setSwitch('edSnz', ed.a.snooze.on); setSwitch('edShrink', ed.a.snooze.shrink);
+    setText($('edSoundVal'), soundLabel(ed.a.sound));
+    seg($('edEvery'), [1, 3, 5, 10, 15], ed.a.snooze.every, function (n) { return n + ' min'; }, function (o) { ed.a.snooze.every = o; updateSnoozeUi(); });
+    seg($('edMax'), [1, 3, 5, 10], ed.a.snooze.max, function (n) { return n + (n === 1 ? ' time' : ' times'); }, function (o) { ed.a.snooze.max = o; updateSnoozeUi(); });
+    $('edDelete').hidden = !id;
+    $('edDelete').textContent = 'Delete alarm';
+    refreshDays(); updateSnoozeUi();
+    openSheet('editor');
+    $('editor').scrollTop = 0;
+  }
+  (function buildDayControls() {
+    DAYS.forEach(function (d, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'day'; b.textContent = d; b.setAttribute('aria-label', DAYN[i]); b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        var at = ed.a.days.indexOf(i);
+        if (at >= 0) ed.a.days.splice(at, 1); else ed.a.days.push(i);
+        refreshDays();
+      });
+      $('edDays').appendChild(b);
+    });
+    PRESETS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = p[0]; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () { ed.a.days = sameDays(ed.a.days, p[1]) ? [] : p[1].slice(); refreshDays(); });
+      $('edPresets').appendChild(b);
+    });
+  })();
+  $('edTime').addEventListener('input', function () { if (this.value) { ed.a.time = this.value; updateSummary(); } });
+  $('edLabel').addEventListener('input', function () { ed.a.label = this.value.trim(); });
+  $('edVol').addEventListener('input', function () { ed.a.vol = +this.value; setText($('edVolVal'), this.value + '%'); });
+  $('edVol').addEventListener('change', function () { preview(ed.a.sound, ed.a.vol); });
+  bindSwitch('edVib', function (v) { ed.a.vib = v; if (v) vibrate(150); });
+  bindSwitch('edSnz', function (v) { ed.a.snooze.on = v; updateSnoozeUi(); });
+  bindSwitch('edShrink', function (v) { ed.a.snooze.shrink = v; updateSnoozeUi(); });
+  $('edClose').addEventListener('click', function () { closeSheet('editor'); });
+  $('edSave').addEventListener('click', function () {
+    var a = ed.a;
+    a.on = true; a.armedAt = Date.now(); a.skipTs = 0;
+    if (ed.id) { for (var i = 0; i < store.alarms.length; i++) if (store.alarms[i].id === ed.id) store.alarms[i] = a; }
+    else store.alarms.push(a);
+    save(); render(); closeSheet('editor');
+    toast(ringsIn(a));
+  });
+  $('edDelete').addEventListener('click', function () {
+    var b = this;
+    if (!b.getAttribute('data-sure')) {
+      b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to delete';
+      clearTimeout(delTimer);
+      delTimer = setTimeout(function () { b.removeAttribute('data-sure'); b.textContent = 'Delete alarm'; }, 3000);
+      return;
+    }
+    b.removeAttribute('data-sure');
+    store.alarms = store.alarms.filter(function (x) { return x.id !== ed.id; });
+    save(); render(); closeSheet('editor'); toast('Alarm deleted');
+  });
+
+  /* ---------- settings ---------- */
+  function silenceMs() { return store.settings.demo ? DEMO_SILENCE_MS : store.settings.silence * 60000; }
+  $('openSettings').addEventListener('click', function () {
+    setSwitch('st24', store.settings.h24); setSwitch('stDemo', store.settings.demo);
+    seg($('stSilence'), [5, 10, 15], store.settings.silence, function (n) { return n + ' min'; }, function (o) { store.settings.silence = o; save(); });
+    openSheet('settings');
+  });
+  bindSwitch('st24', function (v) { store.settings.h24 = v; save(); lastClock = ''; render(); });
+  bindSwitch('stDemo', function (v) { store.settings.demo = v; save(); });
+  $('stClose').addEventListener('click', function () { closeSheet('settings'); });
+  $('stDone').addEventListener('click', function () { closeSheet('settings'); });
+
+  /* ---------- face, glow, drama ---------- */
+  function drawFace() {
+    var lids = document.querySelectorAll('.lid');
+    for (var i = 0; i < lids.length; i++) lids[i].setAttribute('height', (16 * face.lid).toFixed(2));
+    $('mouth').setAttribute('d', 'M 40 88 Q 60 ' + (88 + face.s).toFixed(2) + ' 80 88');
+    $('browL').setAttribute('y2', (36 + face.b).toFixed(2));
+    $('browR').setAttribute('y1', (36 + face.b).toFixed(2));
+  }
+  function setFace(n) {
+    var to = { lid: Math.min(0.6, n * 0.13), s: MOUTH[Math.min(n, MOUTH.length - 1)], b: Math.min(9, n * 2.2) };
+    var from = { lid: face.lid, s: face.s, b: face.b }, t0 = performance.now();
+    function step(t) {
+      var k = Math.min(1, (t - t0) / 300);
+      face.lid = from.lid + (to.lid - from.lid) * k;
+      face.s = from.s + (to.s - from.s) * k;
+      face.b = from.b + (to.b - from.b) * k;
+      drawFace();
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function setHeat(n) {
+    var lv = Math.min(5, n);
+    root.style.setProperty('--glow', GLOW[lv]);
+    root.style.setProperty('--pow', String(22 + lv * 7));
+    $('snooze').style.background = SNZ[lv];
+    var segs = $('meter').children, on = Math.min(6, n);
+    for (var i = 0; i < segs.length; i++) segs[i].classList.toggle('on', i < on);
+    $('meter').setAttribute('aria-label', 'Disappointment level ' + on + ' of 6');
+  }
+  function setMsg(text) {
+    var m = $('msg');
+    m.textContent = text;
+    m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap');
+  }
+  function slam() {
+    var a = $('active'), f = $('flash');
+    a.classList.remove('slam'); void a.offsetWidth; a.classList.add('slam');
+    f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  }
+
+  /* ---------- ringing flow ---------- */
+  function tierOf(n) { return n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3; }
+  function pick(n) {
+    var s = st.cur.snooze, pool = (s.on && n > 0 && n >= s.max) ? POOL.last : POOL[tierOf(n)];
+    var fresh = pool.filter(function (x) { return st.recent.indexOf(x) < 0; });
+    var list = fresh.length ? fresh : pool;
+    var m = list[Math.floor(Math.random() * list.length)];
+    st.recent.push(m);
+    if (st.recent.length > 5) st.recent.shift();
+    return m.replace('{n}', n);
+  }
+  function renderStats() {
+    var s = st.cur.snooze;
+    var base = st.snoozes === 0 ? 'First ring' : st.snoozes + ' of ' + s.max + ' snoozes / ' + st.lost + ' min lost';
+    if (st.mode === 'snoozed') {
+      var left = Math.max(0, Math.ceil((st.snoozeEnd - Date.now()) / 1000));
+      base = 'Back in ' + Math.floor(left / 60) + ':' + pad(left % 60) + ' / ' + base;
+    }
+    setText($('stats'), base);
+  }
+  function renderSnoozeBtn() {
+    var b = $('snooze'), s = st.cur.snooze;
+    b.hidden = !s.on;
+    if (!s.on) return;
+    if (st.mode === 'snoozed') { b.disabled = true; b.textContent = 'Snoozed'; }
+    else if (st.snoozes >= s.max) { b.disabled = true; b.textContent = 'No snoozes left'; }
+    else { b.disabled = false; b.textContent = 'Snooze ' + snoozeLen(s, st.snoozes) + ' min'; }
+  }
+  function fire(a, restore) {
+    closeAllSheets();
+    st.cur = JSON.parse(JSON.stringify(a));
+    st.snoozes = restore ? restore.snoozes : 0; st.lost = restore ? restore.lost : 0; st.recent = [];
+    startRing();
+  }
+  function startRing() {
+    st.mode = 'ringing'; st.ringStart = Date.now();
+    show('active');
+    $('active').classList.add('ringing');
+    setText($('ringLabel'), st.cur.label || 'Alarm');
+    setHeat(st.snoozes); setFace(st.snoozes);
+    setMsg(pick(st.snoozes));
+    renderSnoozeBtn(); renderStats();
+    nativeStopRing(); startBeeping(st.cur); keepAwake();
+  }
+  function doSnooze() {
+    var s = st.cur && st.cur.snooze;
+    if (st.mode !== 'ringing' || !s.on || st.snoozes >= s.max) return;
+    var mins = snoozeLen(s, st.snoozes);
+    st.snoozes += 1; st.lost += mins;
+    st.mode = 'snoozed';
+    st.snoozeEnd = Date.now() + (store.settings.demo ? DEMO_SNOOZE_MS : mins * 60000);
+    nativeSnooze();
+    stopBeeping(); womp();
+    $('active').classList.remove('ringing');
+    slam();
+    setHeat(st.snoozes); setFace(st.snoozes);
+    setMsg(pick(st.snoozes));
+    renderSnoozeBtn(); renderStats();
+  }
+  function endRing(msg, sub, heat) {
+    stopBeeping(); nativeCancelSnooze();
+    $('active').classList.remove('ringing');
+    $('doneMsg').textContent = msg; $('doneSub').textContent = sub;
+    setHeat(heat);
+    st.mode = 'idle'; st.cur = null; st.snoozes = 0; st.lost = 0;
+    try { if (wake) wake.release(); } catch (e) {}
+    show('done');
+  }
+  function wakeUp() {
+    chime();
+    var n = st.snoozes, m = st.lost;
+    endRing(
+      n === 0 ? "Up on the first ring. That's how it's done." :
+      n <= 2 ? 'Up after ' + n + (n === 1 ? ' snooze' : ' snoozes') + '. Fine. Tomorrow, try zero.' :
+      'Up after ' + n + ' snoozes. I\'m still here, but wow.',
+      n === 0 ? 'No minutes lost' : m + ' minutes of your morning went to snoozing', n);
+  }
+  function missed() {
+    var n = st.snoozes, m = st.lost;
+    endRing('You slept through it.', 'Silenced after ' + (store.settings.demo ? '30 seconds' : store.settings.silence + ' minutes') + (n ? ' / ' + m + ' min lost to snoozing' : ''), 5);
+  }
+  $('snooze').addEventListener('click', doSnooze);
+  $('up').addEventListener('click', wakeUp);
+  $('back').addEventListener('click', function () { setHeat(0); go('list'); });
+
+  /* ---------- scheduler ---------- */
+  function checkAlarms(now) {
+    for (var i = 0; i < store.alarms.length; i++) {
+      var a = store.alarms[i];
+      if (!a.on) continue;
+      var p = a.time.split(':'), t = new Date(now);
+      t.setHours(+p[0], +p[1], 0, 0);
+      var ts = t.getTime();
+      if (a.days.length && a.days.indexOf(t.getDay()) < 0) continue;
+      if (now < ts || now >= ts + 60000) continue;
+      if (ts < a.armedAt || a.lastFired === ts || a.skipTs === ts) continue;
+      a.lastFired = ts;
+      if (!a.days.length) a.on = false;
+      save(); render(); fire(a);
+      return;
+    }
+  }
+  setInterval(function () {
+    var now = Date.now(), d = new Date(now);
+    var f = fmtTime(pad(d.getHours()) + ':' + pad(d.getMinutes()));
+    var ck = f.t + '|' + f.ap;
+    if (ck !== lastClock) {
+      lastClock = ck;
+      $('clock').innerHTML = f.t + (f.ap ? '<span class="ap">' + f.ap + '</span>' : '');
+      if (!$('list').hidden && $('editor').hidden && $('settings').hidden) render();
+    }
+    if (testAt) {
+      if (now >= testAt) { testAt = 0; setText($('test'), 'Try it: ring in 5 seconds'); fire(makeAlarm({ label: 'Test alarm' })); return; }
+      setText($('test'), 'Ringing in ' + Math.ceil((testAt - now) / 1000) + ' s. Tap to cancel');
+    }
+    if (st.mode === 'idle') checkAlarms(now);
+    else if (st.mode === 'snoozed') { renderStats(); if (now >= st.snoozeEnd) startRing(); }
+    else if (st.mode === 'ringing' && now - st.ringStart > silenceMs()) missed();
+    if (!$('list').hidden) renderNext();
+    tickExtras(now);
+  }, 250);
+  document.addEventListener('pointerdown', ensureAudio);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { keepAwake(); checkNativeRing(); } });
+
+  /* ---------- tabs ---------- */
+  function go(id) {
+    show(id);
+    var btns = document.querySelectorAll('.tab');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-tab') === id) btns[i].setAttribute('aria-current', 'page'); else btns[i].removeAttribute('aria-current');
+    }
+    if (id === 'list') render();
+    if (id === 'world') { drawAnalog(); renderWorld(); }
+    if (id === 'stopwatch') { renderSw(); swLoop(); }
+    if (id === 'timer') renderTimer();
+  }
+  function initTabs() {
+    var btns = document.querySelectorAll('.tab');
+    for (var i = 0; i < btns.length; i++) btns[i].addEventListener('click', function () { ensureAudio(); go(this.getAttribute('data-tab')); });
+  }
+
+  /* ---------- sound picker ---------- */
+  var BUILTIN = [['Beacon', 'Sharp triple beep'], ['Chimes', 'Soft rising notes'], ['Siren', 'Loud sweeping tone'], ['Pulse', 'Low, steady thump'],
+    ['Digital', 'Quick bright beeps'], ['Marimba', 'Warm, mellow tune'], ['Rise', 'Slow climbing tone'], ['Silent', 'Vibration only']];
+  var pk = null;
+  function soundLabel(v) {
+    if (!isFile(v)) return v;
+    for (var i = 0; i < customs.length; i++) if ('file:' + customs[i].id === v) return customs[i].name;
+    return 'Missing sound';
+  }
+  function soundItem(v, name, desc, id) {
+    return '<div class="sound-item"><button type="button" class="sound-row" role="radio" aria-checked="' + (pk.value === v) + '" data-v="' + esc(v) + '"><span><b>' + esc(name) + '</b><small>' + esc(desc) + '</small></span><i class="tick"></i></button>' +
+      (id ? '<button type="button" class="icon-btn small" data-del="' + esc(id) + '" aria-label="Remove ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : '') + '</div>';
+  }
+  function renderSounds() {
+    $('soundBuiltin').innerHTML = BUILTIN.map(function (b) { return soundItem(b[0], b[0], b[1]); }).join('');
+    $('soundCustom').innerHTML = customs.length ? customs.map(function (c) { return soundItem('file:' + c.id, c.name, 'From this device', c.id); }).join('') : '<div class="row"><span class="row-hint">Nothing here yet.</span></div>';
+  }
+  function openSounds(target) {
+    pk = { target: target, value: target === 'alarm' ? ed.a.sound : store.settings.timerSound };
+    $('sndTitle').textContent = target === 'alarm' ? 'Alarm sound' : 'Timer sound';
+    renderSounds(); openSheet('sounds'); $('sounds').scrollTop = 0;
+  }
+  function chooseSound(v) {
+    pk.value = v;
+    if (pk.target === 'alarm') { ed.a.sound = v; setText($('edSoundVal'), soundLabel(v)); }
+    else { store.settings.timerSound = v; save(); setText($('tmSoundVal'), soundLabel(v)); }
+    var rows = document.querySelectorAll('#sounds .sound-row');
+    for (var i = 0; i < rows.length; i++) rows[i].setAttribute('aria-checked', String(rows[i].getAttribute('data-v') === v));
+    preview(v, pk.target === 'alarm' ? ed.a.vol : 80);
+  }
+  function addSoundFile(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('Pick a file under 8 MB'); return; }
+    ensureAudio();
+    if (!ctx) { toast('This browser cannot play custom sounds'); return; }
+    file.arrayBuffer().then(function (data) {
+      return ctx.decodeAudioData(data.slice(0)).then(function (buf) { return { data: data, buf: buf }; });
+    }).then(function (r) {
+      var id = 'f' + Date.now().toString(36), name = file.name.replace(/\.[^.]+$/, '').slice(0, 28) || 'My sound';
+      buffers[id] = r.buf; customs.push({ id: id, name: name });
+      sndPut({ id: id, name: name, data: r.data }).then(function () { toast('Added ' + name); }, function () { toast('Added for this session only'); });
+      renderSounds(); chooseSound('file:' + id);
+    }).catch(function () { toast("That file isn't a sound this browser can play"); });
+  }
+  function removeSound(id) {
+    var v = 'file:' + id;
+    sndDel(id).catch(function () {});
+    customs = customs.filter(function (c) { return c.id !== id; }); delete buffers[id];
+    store.alarms.forEach(function (a) { if (a.sound === v) a.sound = 'Beacon'; });
+    if (store.settings.timerSound === v) { store.settings.timerSound = 'Beacon'; setText($('tmSoundVal'), 'Beacon'); }
+    if (ed && ed.a.sound === v) { ed.a.sound = 'Beacon'; setText($('edSoundVal'), 'Beacon'); }
+    if (pk && pk.value === v) pk.value = 'Beacon';
+    save(); renderSounds(); toast('Sound removed');
+  }
+  function initSounds() {
+    $('edSoundBtn').addEventListener('click', function () { openSounds('alarm'); });
+    $('tmSoundBtn').addEventListener('click', function () { openSounds('timer'); });
+    $('soundFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; addSoundFile(f); });
+    $('sounds').addEventListener('click', function (e) {
+      var d = e.target.closest('[data-del]');
+      if (d) { removeSound(d.getAttribute('data-del')); return; }
+      var r = e.target.closest('.sound-row');
+      if (r) chooseSound(r.getAttribute('data-v'));
+    });
+    $('sndClose').addEventListener('click', function () { closeSheet('sounds'); });
+    $('sndDone').addEventListener('click', function () { closeSheet('sounds'); });
+    setText($('tmSoundVal'), soundLabel(store.settings.timerSound));
+    sndAll().then(function (list) {
+      customs = list.map(function (r) { return { id: r.id, name: r.name }; });
+      setText($('tmSoundVal'), soundLabel(store.settings.timerSound));
+      if (ed) setText($('edSoundVal'), soundLabel(ed.a.sound));
+    }).catch(function () {});
+  }
+
+  /* ---------- world clock ---------- */
+  var CITIES = [['Nairobi', 'Africa/Nairobi'], ['Lagos', 'Africa/Lagos'], ['Cairo', 'Africa/Cairo'], ['Johannesburg', 'Africa/Johannesburg'], ['Addis Ababa', 'Africa/Addis_Ababa'],
+    ['Accra', 'Africa/Accra'], ['Casablanca', 'Africa/Casablanca'], ['Dar es Salaam', 'Africa/Dar_es_Salaam'], ['Kampala', 'Africa/Kampala'], ['Kigali', 'Africa/Kigali'],
+    ['London', 'Europe/London'], ['Paris', 'Europe/Paris'], ['Berlin', 'Europe/Berlin'], ['Madrid', 'Europe/Madrid'], ['Rome', 'Europe/Rome'], ['Istanbul', 'Europe/Istanbul'], ['Moscow', 'Europe/Moscow'],
+    ['Dubai', 'Asia/Dubai'], ['Riyadh', 'Asia/Riyadh'], ['Mumbai', 'Asia/Kolkata'], ['Dhaka', 'Asia/Dhaka'], ['Bangkok', 'Asia/Bangkok'], ['Singapore', 'Asia/Singapore'],
+    ['Hong Kong', 'Asia/Hong_Kong'], ['Shanghai', 'Asia/Shanghai'], ['Tokyo', 'Asia/Tokyo'], ['Seoul', 'Asia/Seoul'], ['Sydney', 'Australia/Sydney'], ['Auckland', 'Pacific/Auckland'],
+    ['Honolulu', 'Pacific/Honolulu'], ['Los Angeles', 'America/Los_Angeles'], ['Denver', 'America/Denver'], ['Chicago', 'America/Chicago'], ['New York', 'America/New_York'],
+    ['Toronto', 'America/Toronto'], ['Mexico City', 'America/Mexico_City'], ['Bogota', 'America/Bogota'], ['Lima', 'America/Lima'], ['Sao Paulo', 'America/Sao_Paulo'], ['Buenos Aires', 'America/Argentina/Buenos_Aires']];
+  function validTz(z) { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true; } catch (e) { return false; } }
+  function localTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
+  function tzParts(tz, ts) {
+    var f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    var o = {};
+    f.formatToParts(new Date(ts)).forEach(function (p) { if (p.type !== 'literal') o[p.type] = +p.value; });
+    return o;
+  }
+  function tzOffset(tz, ts) { var o = tzParts(tz, ts); return (Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute) - Math.floor(ts / 60000) * 60000) / 60000; }
+  function cityName(tz) {
+    for (var i = 0; i < CITIES.length; i++) if (CITIES[i][1] === tz) return CITIES[i][0];
+    return tz.split('/').pop().replace(/_/g, ' ');
+  }
+  function worldRow(tz, here) {
+    var now = Date.now(), lt = localTz(), o = tzParts(tz, now), lo = tzParts(lt, now);
+    var f = fmtTime(pad(o.hour) + ':' + pad(o.minute));
+    var diff = tzOffset(tz, now) - tzOffset(lt, now), a = Math.abs(diff), h = Math.floor(a / 60), m = a % 60;
+    var dd = Math.round((Date.UTC(o.year, o.month - 1, o.day) - Date.UTC(lo.year, lo.month - 1, lo.day)) / 864e5);
+    var day = dd === 0 ? 'Today' : dd > 0 ? 'Tomorrow' : 'Yesterday';
+    var off = diff === 0 ? 'Same time' : (diff > 0 ? '+' : '-') + h + (m ? ':' + pad(m) : '') + ' hrs';
+    return '<li class="city"><div class="city-info"><b>' + esc(cityName(tz)) + '</b><span>' + (here ? 'Your time zone' : day + ', ' + off) + '</span></div>' +
+      '<span class="city-time"><b>' + f.t + '</b><small>' + f.ap + '</small></span>' +
+      (here ? '' : '<button type="button" class="icon-btn small remove" data-tz="' + esc(tz) + '" aria-label="Remove ' + esc(cityName(tz)) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>') + '</li>';
+  }
+  function renderWorld() {
+    var lt = localTz(), d = new Date();
+    var rows = [worldRow(lt, true)].concat(store.world.filter(function (z) { return z !== lt; }).map(function (z) { return worldRow(z, false); }));
+    $('cities').innerHTML = rows.join('');
+    setText($('localLine'), cityName(lt) + ' · ' + DAYN[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()]);
+  }
+  function drawAnalog() {
+    var d = new Date(), s = d.getSeconds();
+    $('hH').setAttribute('transform', 'rotate(' + ((d.getHours() % 12) * 30 + d.getMinutes() * .5) + ' 100 100)');
+    $('hM').setAttribute('transform', 'rotate(' + (d.getMinutes() * 6 + s * .1) + ' 100 100)');
+    $('hS').setAttribute('transform', 'rotate(' + (s * 6) + ' 100 100)');
+  }
+  function renderCityList() {
+    var q = $('citySearch').value.trim().toLowerCase(), have = [localTz()].concat(store.world);
+    var list = CITIES.filter(function (c) { return c[0].toLowerCase().indexOf(q) >= 0 || c[1].toLowerCase().indexOf(q) >= 0; });
+    $('cityList').innerHTML = list.map(function (c) {
+      var has = have.indexOf(c[1]) >= 0;
+      return '<button type="button" class="row row-btn city-pick" data-tz="' + c[1] + '"' + (has ? ' disabled' : '') + '><span class="row-label">' + c[0] + '</span><span class="mono">' + (has ? 'Added' : c[1].split('/')[0].replace(/_/g, ' ')) + '</span></button>';
+    }).join('') || '<div class="row"><span class="row-hint">No city matches that search.</span></div>';
+  }
+  function initWorld() {
+    store.world = store.world.filter(validTz);
+    var t = '';
+    for (var i = 0; i < 60; i++) {
+      var a = i * Math.PI / 30, big = i % 5 === 0, r2 = big ? 82 : 88;
+      t += '<line x1="' + (100 + Math.sin(a) * 92).toFixed(1) + '" y1="' + (100 - Math.cos(a) * 92).toFixed(1) + '" x2="' + (100 + Math.sin(a) * r2).toFixed(1) + '" y2="' + (100 - Math.cos(a) * r2).toFixed(1) +
+        '" stroke="' + (big ? '#F4EFE8' : 'rgba(244,239,232,.3)') + '" stroke-width="' + (big ? 3 : 1.5) + '" stroke-linecap="round"/>';
+    }
+    $('ticks').innerHTML = t;
+    $('addCity').addEventListener('click', function () { $('citySearch').value = ''; renderCityList(); openSheet('citySheet'); $('citySheet').scrollTop = 0; $('citySearch').focus(); });
+    $('citySearch').addEventListener('input', renderCityList);
+    $('ctClose').addEventListener('click', function () { closeSheet('citySheet'); });
+    $('cityList').addEventListener('click', function (e) {
+      var b = e.target.closest('.city-pick');
+      if (!b || b.disabled) return;
+      store.world.push(b.getAttribute('data-tz')); save(); renderWorld(); closeSheet('citySheet');
+      toast(cityName(b.getAttribute('data-tz')) + ' added');
+    });
+    $('cities').addEventListener('click', function (e) {
+      var b = e.target.closest('.remove');
+      if (!b) return;
+      var z = b.getAttribute('data-tz');
+      store.world = store.world.filter(function (x) { return x !== z; }); save(); renderWorld();
+    });
+  }
+
+  /* ---------- stopwatch ---------- */
+  var sw = { running: false, start: 0, acc: 0, laps: [] }, swRaf = false;
+  function swElapsed(now) { return sw.acc + (sw.running ? now - sw.start : 0); }
+  function fmtSw(ms) {
+    var cs = Math.floor(ms / 10) % 100, s = Math.floor(ms / 1000) % 60, m = Math.floor(ms / 60000) % 60, h = Math.floor(ms / 3600000);
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s) + '.' + pad(cs);
+  }
+  function updateSwTime() { setText($('swTime'), fmtSw(swElapsed(Date.now()))); }
+  function renderSw() {
+    updateSwTime();
+    var go = $('swGo'), lap = $('swLap');
+    go.textContent = sw.running ? 'Stop' : 'Start';
+    go.className = 'btn ' + (sw.running ? 'stop' : 'primary');
+    lap.textContent = sw.running ? 'Lap' : 'Reset';
+    lap.disabled = !sw.running && sw.acc === 0 && !sw.laps.length;
+    setText($('swState'), sw.running ? 'Running' : sw.acc ? 'Stopped' : 'Ready');
+  }
+  function renderLaps() {
+    var L = sw.laps, items = L.map(function (t, i) { return { n: i + 1, lap: t - (i ? L[i - 1] : 0), total: t }; }), best = null, worst = null;
+    if (items.length >= 3) items.forEach(function (x) { if (!best || x.lap < best.lap) best = x; if (!worst || x.lap > worst.lap) worst = x; });
+    $('laps').innerHTML = items.slice().reverse().map(function (x) {
+      return '<li class="' + (x === best ? 'best' : x === worst ? 'worst' : '') + '"><span class="mono">Lap ' + x.n + '</span><span class="lap-t">' + fmtSw(x.lap) + '</span><span class="total">' + fmtSw(x.total) + '</span></li>';
+    }).join('');
+  }
+  function swLoop() {
+    if (swRaf) return;
+    swRaf = true;
+    (function frame() {
+      if (!sw.running || $('stopwatch').hidden) { swRaf = false; return; }
+      updateSwTime(); requestAnimationFrame(frame);
+    })();
+  }
+  function initStopwatch() {
+    $('swGo').addEventListener('click', function () {
+      var now = Date.now();
+      if (sw.running) { sw.acc += now - sw.start; sw.running = false; } else { sw.start = now; sw.running = true; swLoop(); }
+      renderSw();
+    });
+    $('swLap').addEventListener('click', function () {
+      if (sw.running) sw.laps.push(swElapsed(Date.now())); else sw = { running: false, start: 0, acc: 0, laps: [] };
+      renderLaps(); renderSw();
+    });
+    renderSw(); renderLaps();
+  }
+
+  /* ---------- timer ---------- */
+  var tm = { mode: 'idle', total: 0, end: 0, left: 0, doneAt: 0 }, CIRC = 2 * Math.PI * 90;
+  function fmtTimer(ms) {
+    var s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60);
+  }
+  function clampInput(el, max) { var v = Math.min(max, Math.max(0, parseInt(el.value, 10) || 0)); el.value = v; return v; }
+  function tmInputMs() { return (clampInput($('tmH'), 99) * 3600 + clampInput($('tmM'), 59) * 60 + clampInput($('tmS'), 59)) * 1000; }
+  function setTmInputs(sec) { $('tmH').value = Math.floor(sec / 3600); $('tmM').value = Math.floor(sec % 3600 / 60); $('tmS').value = sec % 60; }
+  function updateTimerUi() {
+    var left = tm.mode === 'running' ? Math.max(0, tm.end - Date.now()) : tm.mode === 'paused' ? tm.left : 0;
+    setText($('tmLeft'), fmtTimer(left));
+    $('tmArc').style.strokeDashoffset = (CIRC * (1 - (tm.total ? left / tm.total : 0))).toFixed(1);
+    $('tmDial').classList.toggle('low', tm.mode === 'running' && left <= 10000);
+    var f = fmtTime(pad(new Date(tm.end).getHours()) + ':' + pad(new Date(tm.end).getMinutes()));
+    setText($('tmState'), tm.mode === 'running' ? 'Ends ' + f.t + (f.ap ? ' ' + f.ap : '') : tm.mode === 'paused' ? 'Paused' : "Time's up");
+  }
+  function renderTimer() {
+    var idle = tm.mode === 'idle';
+    $('tmSetup').hidden = !idle; $('tmRun').hidden = idle;
+    $('tmRun').setAttribute('data-mode', tm.mode);
+    if (idle) return;
+    $('tmPause').textContent = tm.mode === 'running' ? 'Pause' : tm.mode === 'paused' ? 'Resume' : 'Stop';
+    updateTimerUi();
+  }
+  function timerDone() {
+    tm.mode = 'done'; tm.doneAt = Date.now();
+    startLoop('timer', store.settings.timerSound, 80, true);
+    if ($('active').hidden && $('done').hidden && $('timer').hidden) { closeAllSheets(); go('timer'); } else renderTimer();
+    toast("Time's up");
+  }
+  function initTimer() {
+    setTmInputs(300);
+    [[60, '1 min'], [180, '3 min'], [300, '5 min'], [600, '10 min'], [900, '15 min'], [1800, '30 min']].forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = p[1];
+      b.addEventListener('click', function () { setTmInputs(p[0]); });
+      $('tmPresets').appendChild(b);
+    });
+    $('tmStart').addEventListener('click', function () {
+      var ms = tmInputMs();
+      if (!ms) { toast('Set a time first'); return; }
+      ensureAudio(); keepAwake();
+      tm = { mode: 'running', total: ms, end: Date.now() + ms, left: ms, doneAt: 0 };
+      renderTimer();
+    });
+    $('tmPause').addEventListener('click', function () {
+      if (tm.mode === 'running') { tm.left = Math.max(0, tm.end - Date.now()); tm.mode = 'paused'; }
+      else if (tm.mode === 'paused') { tm.end = Date.now() + tm.left; tm.mode = 'running'; }
+      else if (tm.mode === 'done') { stopLoop('timer'); tm.mode = 'idle'; }
+      renderTimer();
+    });
+    $('tmCancel').addEventListener('click', function () { tm.mode = 'idle'; renderTimer(); });
+    $('tmPlus').addEventListener('click', function () {
+      if (tm.mode === 'running') tm.end += 60000; else if (tm.mode === 'paused') tm.left += 60000; else return;
+      tm.total += 60000; updateTimerUi();
+    });
+  }
+
+  /* ---------- per-tick work for the other tabs ---------- */
+  function tickExtras(now) {
+    if (!$('world').hidden) {
+      drawAnalog();
+      if (lastClock !== worldKey) { worldKey = lastClock; renderWorld(); }
+    }
+    if (tm.mode === 'running') { if (tm.end - now <= 0) timerDone(); else if (!$('timer').hidden) updateTimerUi(); }
+    else if (tm.mode === 'done' && now - tm.doneAt > silenceMs()) stopLoop('timer');
+  }
+
+  /* ---------- native bridge (Android) ----------
+     window.UnsnoozeNative is added by MainActivity.kt. Without it (a plain browser) all of this is skipped. */
+  var lastSync = '';
+  function nat() { return window.UnsnoozeNative || null; }
+  function nativeSync() {
+    var n = nat();
+    if (!n) return;
+    var now = Date.now(), list = [];
+    store.alarms.forEach(function (a) {
+      if (!a.on) return;
+      var times = [], cur = now;
+      for (var i = 0; i < 14; i++) {
+        var ts = nextOcc(a, cur);
+        if (!ts || ts > now + 14 * 864e5) break;
+        times.push(ts); cur = ts;
+        if (!a.days.length) break;
+      }
+      if (times.length) list.push({ id: a.id, label: a.label || 'Alarm', sound: a.sound, vol: a.vol, vib: a.vib, times: times });
+    });
+    var json = JSON.stringify(list);
+    if (json === lastSync) return;
+    try { n.sync(json); lastSync = json; } catch (e) {}
+  }
+  function nativeSnooze() {
+    var n = nat();
+    if (!n || !st.cur) return;
+    try {
+      n.snooze(JSON.stringify({ id: st.cur.id, label: st.cur.label || 'Alarm', ts: st.snoozeEnd, snoozes: st.snoozes, lost: st.lost, sound: st.cur.sound, vol: st.cur.vol, vib: st.cur.vib }));
+    } catch (e) {}
+  }
+  function nativeCancelSnooze() { var n = nat(); if (n) { try { n.cancelSnooze(); } catch (e) {} } }
+  function nativeStopRing() { var n = nat(); if (n) { try { n.stopRing(); } catch (e) {} } }
+  function checkNativeRing() {
+    var n = nat();
+    if (!n) return;
+    var raw = '', r;
+    try { raw = n.pendingRing(); } catch (e) {}
+    if (!raw) return;
+    try { r = JSON.parse(raw); } catch (e) { return; }
+    if (st.mode === 'ringing') return;
+    if (st.mode === 'snoozed' && st.cur && st.cur.id === r.id) { startRing(); return; }
+    var a = byId(r.id);
+    if (!a) a = makeAlarm({ id: r.id, label: r.label === 'Alarm' ? '' : r.label, sound: r.sound, vol: r.vol, vib: r.vib });
+    if (!r.snooze) { a.lastFired = r.ts; if (!a.days.length) a.on = false; save(); render(); }
+    fire(a, r.snooze ? { snoozes: r.snoozes, lost: r.lost } : null);
+  }
+  window.__unsnoozeRing = checkNativeRing;
+  function nativeBoot() {
+    var tries = 0;
+    (function wait() {
+      if (nat()) {
+        setText($('bgNote'), 'Each snooze can be shorter than the last, and a limit stops them. Alarms ring even when the app is closed.');
+        nativeSync(); checkNativeRing();
+        return;
+      }
+      if (++tries < 30) setTimeout(wait, 100);
+    })();
+  }
+
+  /* ---------- start ---------- */
+  if (!load()) { seed(); save(); }
+  drawFace(); setHeat(0); render();
+  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot();
+})();
+</script>
+</body>
+</html>

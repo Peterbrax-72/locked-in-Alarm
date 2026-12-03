@@ -1,0 +1,12 @@
+{
+  "name": "unsnooze",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An alarm clock that is disappointed in you",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

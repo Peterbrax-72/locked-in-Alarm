@@ -1,0 +1,122 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional: publish the APK to this release tag (for example v0.1.0)"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Select NDK
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm install --include=dev
+
+      - name: Check inputs
+        run: |
+          for f in src-tauri/icons/icon.png ui/index.html store/android/patch-android.py store/android/kotlin/MainActivity.kt.tpl; do
+            test -f "$f" || { echo "::error::$f is missing"; exit 1; }
+          done
+
+      - name: Generate icons
+        run: npx tauri icon src-tauri/icons/icon.png
+
+      - name: Create Android project
+        run: npx tauri android init --ci
+
+      - name: Add native alarm code
+        run: python3 store/android/patch-android.py
+
+      - name: Build APK
+        run: npx tauri android build --apk --target aarch64 --target armv7
+
+      - name: Align and sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk' | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::no unsigned APK was produced"
+            find src-tauri/gen/android/app/build/outputs -type f | head -50
+            exit 1
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASS:-}" ] && [ -n "${KS_ALIAS:-}" ]; then
+            echo "$KS_B64" | base64 -d > release.jks
+            SIGNING="your release key"
+          else
+            export KS_PASS="unsnooze-throwaway" KS_ALIAS="throwaway"
+            keytool -genkeypair -keystore release.jks -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Unsnooze"
+            SIGNING="a throwaway key (it installs, but cannot update an APK signed with a different key)"
+          fi
+          "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KS_ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --out Unsnooze-Android.apk aligned.apk
+          "$BT/apksigner" verify Unsnooze-Android.apk
+          rm -f release.jks
+          {
+            echo "### Unsnooze Android APK"
+            echo "Signed with $SIGNING."
+            echo "Size: $(du -h Unsnooze-Android.apk | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unsnooze-Android
+          path: Unsnooze-Android.apk
+
+      - name: Publish to a release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF_NAME}"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Unsnooze $TAG" --notes "Android APK for sideload testing."
+          gh release upload "$TAG" Unsnooze-Android.apk --clobber
+          echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Unsnooze-Android.apk" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload generated Android sources for diagnosis
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: |
+            src-tauri/gen/android/app/src/main/AndroidManifest.xml
+            src-tauri/gen/android/app/src/main/java
+          if-no-files-found: ignore
