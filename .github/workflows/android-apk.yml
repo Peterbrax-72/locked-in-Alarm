@@ -35,10 +35,15 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Select NDK
-        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Check Android SDK and accept licenses
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "NDK=$ANDROID_NDK_LATEST_HOME"
+          test -d "$ANDROID_HOME" || { echo "::error::Android SDK not found on this runner"; exit 1; }
+          test -d "$ANDROID_NDK_LATEST_HOME" || { echo "::error::Android NDK not found on this runner"; exit 1; }
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$SDKM" ]; then yes | "$SDKM" --licenses > /dev/null 2>&1 || true; fi
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: npm install --include=dev
