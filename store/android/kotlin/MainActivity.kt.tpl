@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -43,6 +44,9 @@ class MainActivity : __SUPER__() {
         super.onWebViewCreate(webView)
         web = webView
         webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.settings.setSupportZoom(false)
+        webView.settings.builtInZoomControls = false
+        webView.settings.displayZoomControls = false
         webView.addJavascriptInterface(Bridge(applicationContext), "UnsnoozeNative")
     }
 
@@ -114,6 +118,18 @@ class MainActivity : __SUPER__() {
 
         @JavascriptInterface
         fun stopRing() = RingService.stop(ctx)
+
+        /** Time (ms) of the next alarm set in another clock app, or 0 if there is none. */
+        @JavascriptInterface
+        fun nextClockAlarm(): Long = AlarmStore.nextOtherAlarm(ctx)
+
+        @JavascriptInterface
+        fun openClock() {
+            try {
+                ctx.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+            }
+        }
 
         @JavascriptInterface
         fun pendingRing(): String {

@@ -2,224 +2,209 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0B10">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2D">
 <title>Unsnooze</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 html { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 body { margin: 0; font-size: 14px; }
-/* Layout: one dark phone column lit from behind. List screen, ringing screen and result screen swap in place; the editor and settings slide over as full-height sheets. The glow starts cool teal and heats to crimson as snoozes pile up. */
-@property --glow { syntax: '<color>'; inherits: true; initial-value: #35E0C8; }
-@property --pow { syntax: '<number>'; inherits: true; initial-value: 22; }
-
-/* ---------- tokens ---------- */
+/* Flat, solid colours only: no gradients, glows or shadows. One calm navy page; the ringing screen changes the page colour step by step as snoozes pile up. */
 :root {
   color-scheme: dark;
-  --bg: #0A0B10;
-  --surface: #13151D;
-  --surface-2: #1A1D27;
-  --bone: #F4EFE8;
-  --muted: #9EA2B0;
-  --line: rgba(244, 239, 232, .12);
-  --line-strong: rgba(244, 239, 232, .24);
-  --good: #35E0C8;
-  --on-good: #04211D;
+  --page: #0F1B2D;
+  --bg: #0F1B2D;
+  --surface: #182A44;
+  --surface-2: #20375A;
+  --text: #F5F8FF;
+  --muted: #9FB0CC;
+  --line: #2A4166;
+  --accent: #FFC857;
+  --on-accent: #2B1D00;
+  --good: #4ADE80;
+  --on-good: #052E16;
   --danger: #FF6B6B;
-  --glow: #35E0C8;
-  --pow: 22;
-  --font-display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
-  --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  transition: --glow .9s ease, --pow .9s ease;
+  --glow: #FFC857;
+  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* ---------- page ---------- */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { height: 100%; }
+html { height: 100%; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(80% 48% at 50% 26%, color-mix(in srgb, var(--glow) calc(var(--pow) * 1%), transparent), transparent 72%),
-    radial-gradient(120% 40% at 50% 112%, color-mix(in srgb, var(--glow) calc(var(--pow) * .55%), transparent), transparent 70%);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  color: var(--bone);
-  font-family: var(--font-body);
-}
-body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .07; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
-}
-body::after {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-  background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(0, 0, 0, .6) 100%);
+  min-height: 100%; display: flex; flex-direction: column; touch-action: pan-x pan-y;
+  background-color: var(--page); color: var(--text); font-family: var(--font); font-size: 1rem; line-height: 1.4;
+  transition: background-color .6s;
 }
 .app {
-  position: relative; z-index: 1;
-  flex: 1; display: flex; flex-direction: column;
-  width: 100%; max-width: 440px; margin: 0 auto;
+  flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 440px; margin: 0 auto;
   padding-block: 20px 104px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
 }
+body.full .app { padding-block: 28px; }
 .screen { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-h1, h2 { margin: 0; font-family: var(--font-display); font-weight: 900; text-transform: uppercase; }
-.mono { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
-.mono.glow { color: var(--glow); }
-.note { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.55; }
+h1, h2 { margin: 0; font-weight: 800; letter-spacing: -.01em; }
+.mono { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.mono.glow { color: var(--accent); }
+.note { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
 
 /* ---------- controls ---------- */
 .btn {
-  display: block; width: 100%; min-height: 56px; padding: 12px 16px; border: 0; border-radius: 6px; cursor: pointer;
-  font-family: var(--font-display); font-weight: 900; font-size: 1.4rem; letter-spacing: .1em; text-transform: uppercase;
+  display: block; width: 100%; min-height: 56px; padding: 12px 18px; border: 0; border-radius: 16px; cursor: pointer;
+  font-family: var(--font); font-weight: 800; font-size: 1.05rem;
 }
 .btn:focus-visible, .icon-btn:focus-visible, .chip:focus-visible, .day:focus-visible, .switch:focus-visible, .link:focus-visible,
-.alarm-main:focus-visible, .text:focus-visible, .big-time:focus-visible, input[type="range"]:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
-.primary { background: var(--good); color: var(--on-good); box-shadow: 0 12px 40px -14px var(--good); }
-.ghost { background: transparent; color: var(--bone); border: 1.5px solid var(--line-strong); font-size: 1.1rem; }
-.danger { background: transparent; color: var(--danger); border: 1.5px solid rgba(255, 107, 107, .4); font-size: 1.1rem; }
+.alarm-main:focus-visible, .text:focus-visible, .big-time:focus-visible, input[type="range"]:focus-visible,
+.tab:focus-visible, .row-btn:focus-visible, .sound-row:focus-visible, .filebtn:focus-within, .tm-inputs input:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.primary { background: var(--accent); color: var(--on-accent); }
+.ghost { background: var(--surface-2); color: var(--text); }
+.danger { background: var(--surface); color: var(--danger); }
+.stop { background: var(--danger); color: #2A0808; }
 .icon-btn {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--bone);
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text);
   display: grid; place-items: center; cursor: pointer;
 }
-.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--glow); font: 600 .95rem var(--font-body); cursor: pointer; }
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.small { width: 36px; height: 36px; background: var(--surface-2); }
+.icon-btn.small svg { width: 16px; height: 16px; }
+.link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: 700 .95rem var(--font); cursor: pointer; }
 .switch {
-  flex: none; position: relative; width: 52px; height: 30px; border: 0; border-radius: 15px; background: #2A2E3B; cursor: pointer; transition: background-color .2s;
+  flex: none; position: relative; width: 52px; height: 30px; border: 0; border-radius: 15px; background: var(--line); cursor: pointer; transition: background-color .2s;
 }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--bone); transition: transform .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: transform .2s; }
 .switch[aria-checked="true"] { background: var(--good); }
 .switch[aria-checked="true"]::after { transform: translateX(22px); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
-  min-height: 38px; padding: 0 14px; border-radius: 19px; border: 1px solid var(--line-strong); background: transparent; color: var(--bone);
-  font: 500 .88rem var(--font-body); cursor: pointer;
+  min-height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: var(--surface-2); color: var(--text);
+  font: 600 .9rem var(--font); cursor: pointer;
 }
-.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-good); font-weight: 600; }
+.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 800; }
 .text {
-  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong);
-  background: var(--surface-2); color: var(--bone); font: 1rem var(--font-body);
+  width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px; border: 2px solid transparent;
+  background: var(--surface); color: var(--text); font: 600 1rem var(--font);
 }
-input[type="range"] { width: 100%; accent-color: var(--good); }
+.text::placeholder { color: var(--muted); font-weight: 500; }
+input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pan-y; }
 .big-time {
-  display: block; width: 100%; min-width: 0; margin: 2px 0 0; padding: 0; border: 0; border-radius: 0; background: transparent;
-  -webkit-appearance: none; appearance: none; text-align: left;
-  color: var(--bone); font-family: var(--font-display); font-weight: 900; line-height: .92;
-  font-size: clamp(3.2rem, 18vw, 5rem); font-variant-numeric: tabular-nums; letter-spacing: -.01em;
-  text-shadow: 0 0 60px color-mix(in srgb, var(--glow) 55%, transparent);
+  display: block; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  -webkit-appearance: none; appearance: none; text-align: left; color: var(--text); font-family: var(--font); font-weight: 800; line-height: 1.05;
+  font-size: clamp(3rem, 17vw, 4.4rem); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
 }
 .big-time::-webkit-calendar-picker-indicator { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 
 /* ---------- alarm list ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.top h1 { font-size: 2.2rem; letter-spacing: .12em; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top h1 { font-size: 1.9rem; }
 .top-actions { display: flex; gap: 8px; }
-.next { display: flex; flex-direction: column; gap: 4px; padding-block: 6px 2px; }
-.next-main {
-  margin: 0; font-family: var(--font-display); font-weight: 900; line-height: .95; text-transform: uppercase;
-  font-size: clamp(3.4rem, 20vw, 5.2rem); text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
-}
-.next-sub { margin: 0; color: var(--muted); font-size: .95rem; }
+.next { display: flex; flex-direction: column; gap: 4px; padding: 10px 0 4px; }
+.next-main { margin: 0; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; font-size: clamp(2.6rem, 14vw, 3.6rem); }
+.next-sub { margin: 0; color: var(--muted); font-size: 1rem; font-weight: 500; }
+.pill { align-self: flex-start; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: var(--good); color: var(--on-good); font-size: .85rem; font-weight: 800; }
 .alarms { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.alarm { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.alarm { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: var(--surface); border-radius: 22px; }
 .alarm-main {
   flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none;
-  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px;
 }
-.alarm-time { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); }
-.alarm-time b { font-weight: 900; font-size: 3rem; line-height: .95; font-variant-numeric: tabular-nums; }
-.alarm-time small { font-family: var(--font-mono); font-size: .8rem; letter-spacing: .1em; color: var(--muted); }
-.alarm-meta { display: block; font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alarm-days { display: flex; gap: 8px; font-family: var(--font-mono); font-size: .7rem; }
-.alarm-days .d { width: 14px; text-align: center; color: rgba(244, 239, 232, .32); }
-.alarm-days .d.on { color: var(--good); font-weight: 500; }
+.alarm-time { display: flex; align-items: baseline; gap: 6px; }
+.alarm-time b { font-weight: 800; font-size: 2.5rem; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.alarm-time small { font-size: .9rem; font-weight: 700; color: var(--muted); }
+.alarm-meta { display: block; font-size: .9rem; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alarm-days { display: flex; gap: 8px; font-size: .75rem; font-weight: 700; }
+.alarm-days .d { width: 14px; text-align: center; color: var(--line); }
+.alarm-days .d.on { color: var(--accent); }
 .alarm.off .alarm-time, .alarm.off .alarm-meta, .alarm.off .alarm-days { opacity: .45; }
-.empty { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 14px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); background: var(--surface); border-radius: 22px; }
 
 /* ---------- sheets ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--bg);
   padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
 }
 .sheet-inner { max-width: 440px; margin: 0 auto; padding-block: 16px 48px; display: flex; flex-direction: column; gap: 20px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sheet-head h2 { font-size: 1.9rem; letter-spacing: .1em; }
-.hero { min-width: 0; }
+.sheet-head h2 { font-size: 1.6rem; }
+.hero { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .days { display: flex; justify-content: space-between; gap: 6px; }
 .day {
   flex: 1 1 0; min-width: 0; max-width: 46px; aspect-ratio: 1 / 1; padding: 0; border-radius: 50%;
-  border: 1.5px solid var(--line-strong); background: transparent; color: var(--bone); font: 600 .95rem var(--font-body); cursor: pointer;
+  border: 0; background: var(--surface-2); color: var(--text); font: 700 .95rem var(--font); cursor: pointer;
 }
-.day[aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-good); }
-.group { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.day[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.group { display: flex; flex-direction: column; background: var(--surface); border-radius: 22px; overflow: hidden; }
 .group > .row + .row { border-top: 1px solid var(--line); }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; min-width: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; min-width: 0; }
 .row.stack { flex-direction: column; align-items: stretch; gap: 12px; }
 .row.split { padding: 0; }
 .row > div { min-width: 0; }
-.row-label { font-size: 1rem; }
+.row-label { font-size: 1rem; font-weight: 600; }
 .row-hint { margin: 2px 0 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
+.row-btn { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-value { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: .95rem; font-weight: 600; }
+.row-value span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 15ch; }
+#citySheet, #importSheet { z-index: 21; }
+#sounds { z-index: 22; }
+.filebtn { display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.found { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
+.found b { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+.found span { color: var(--muted); font-size: .9rem; font-weight: 500; }
+.found .btn { width: auto; min-height: 44px; padding: 8px 22px; }
 
-/* ---------- ringing ---------- */
-#active { justify-content: center; gap: 14px; }
-.meter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.meter { display: flex; gap: 5px; }
-.meter span { width: 28px; height: 6px; border-radius: 1px; background: var(--line-strong); transition: background-color .4s, box-shadow .4s; }
-.meter span.on { background: var(--glow); box-shadow: 0 0 12px var(--glow); }
-.ring-label { margin: 0; text-align: center; color: var(--bone); }
+/* ---------- ringing: one calm column, nothing is positioned on top of anything else ---------- */
+#active { justify-content: center; align-items: stretch; gap: 14px; }
+.meter { display: flex; justify-content: center; gap: 6px; }
+.meter span { width: 30px; height: 8px; border-radius: 4px; background: var(--surface-2); transition: background-color .4s; }
+.meter span.on { background: var(--glow); }
+.ring-label { margin: 0; text-align: center; color: var(--text); font-size: 1.05rem; font-weight: 700; }
 .clock {
-  text-align: center; font-family: var(--font-display); font-weight: 900; line-height: .9;
-  font-size: clamp(4.4rem, 25vw, 6.8rem); font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
+  text-align: center; font-weight: 800; line-height: 1; letter-spacing: -.02em;
+  font-size: clamp(3.4rem, 19vw, 4.8rem); font-variant-numeric: tabular-nums;
 }
-.clock .ap { margin-left: 8px; font-family: var(--font-mono); font-size: 1rem; letter-spacing: .12em; color: var(--muted); text-shadow: none; }
-.face-wrap { position: relative; width: 140px; height: 140px; margin: 2px auto; }
-.face { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--glow) 60%, transparent)); }
-.ring { position: absolute; inset: 0; border: 2px solid var(--glow); border-radius: 50%; opacity: 0; pointer-events: none; }
-.ringing .ring { animation: ping 1.7s ease-out infinite; }
-.ringing .ring.r2 { animation-delay: .85s; }
-@keyframes ping { 0% { transform: scale(1); opacity: .75; } 100% { transform: scale(2.3); opacity: 0; } }
+.clock .ap { margin-left: 8px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0; color: var(--muted); }
+.face-wrap { width: 128px; height: 128px; margin: 4px auto; }
+.face { display: block; width: 100%; height: 100%; }
+.ringing .face { animation: bob 1s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .msg {
-  --msg-size: clamp(2.1rem, 10.5vw, 3rem);
-  margin: 0; min-height: calc(var(--msg-size) * 2.9); display: flex; align-items: center; justify-content: center; text-align: center;
-  font-family: var(--font-display); font-weight: 900; font-size: var(--msg-size); line-height: .98; letter-spacing: .01em;
-  text-transform: uppercase; text-wrap: balance;
+  margin: 0; min-height: 5.4em; display: flex; align-items: center; justify-content: center; text-align: center;
+  font-weight: 800; font-size: clamp(1.45rem, 7vw, 1.9rem); line-height: 1.25; letter-spacing: -.01em; text-wrap: balance;
 }
-.msg.swap { animation: slam .38s cubic-bezier(.2, .9, .25, 1.15); }
-@keyframes slam { 0% { transform: scale(1.22) translateY(10px); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.stats { margin: 0; text-align: center; min-height: 1.2em; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
-.actions { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-.snooze { color: #fff; min-height: 52px; font-size: 1.2rem; transition: background-color .6s; }
+.msg.swap { animation: pop .35s cubic-bezier(.2, .9, .25, 1.15); }
+@keyframes pop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.stats { margin: 0; text-align: center; min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.cheer { margin: 0; text-align: center; color: var(--good); font-weight: 700; font-size: .95rem; }
+.actions { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.snooze { color: #fff; transition: background-color .6s; }
 .snooze:disabled { cursor: default; }
-#active.slam { animation: shake .45s linear; }
+#up { background: var(--good); color: var(--on-good); }
+#active.slam { animation: shake .4s linear; }
 @keyframes shake {
-  0%, 100% { transform: none; } 12% { transform: translate(-9px, 3px); } 28% { transform: translate(8px, -3px); }
-  44% { transform: translate(-6px, 2px); } 60% { transform: translate(5px, -2px); } 78% { transform: translate(-2px, 1px); }
+  0%, 100% { transform: none; } 15% { transform: translateX(-8px); } 35% { transform: translateX(7px); }
+  55% { transform: translateX(-5px); } 75% { transform: translateX(3px); }
 }
 #flash { position: fixed; inset: 0; z-index: 25; pointer-events: none; opacity: 0; background: var(--glow); }
-#flash.go { animation: flash .6s ease-out; }
-@keyframes flash { 0% { opacity: .45; } 100% { opacity: 0; } }
+#flash.go { animation: flash .5s ease-out; }
+@keyframes flash { 0% { opacity: .35; } 100% { opacity: 0; } }
 
 /* ---------- result ---------- */
-#done { justify-content: center; text-align: center; gap: 16px; }
-#done .big {
-  margin: 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(2.8rem, 15vw, 4.4rem); line-height: .95;
-  text-transform: uppercase; text-wrap: balance; text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
-}
-#done .mono { color: var(--glow); }
+#done { justify-content: center; align-items: center; text-align: center; gap: 18px; }
+#done .big { margin: 0; font-weight: 800; font-size: clamp(2rem, 9vw, 2.6rem); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+#done .mono { color: var(--text); font-size: 1rem; opacity: .85; }
+#done .btn { margin-top: 8px; }
+.done-icon { width: 96px; height: 96px; }
 
 /* ---------- toast ---------- */
 #toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); z-index: 30; max-width: min(90vw, 400px);
-  padding: 12px 18px; border-radius: 999px; background: var(--bone); color: var(--bg); font: 600 .9rem var(--font-body); text-align: center;
+  padding: 12px 20px; border-radius: 999px; background: var(--text); color: var(--bg); font: 700 .9rem var(--font); text-align: center;
   opacity: 0; transform: translate(-50%, 16px); pointer-events: none; transition: opacity .25s, transform .25s;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -229,68 +214,49 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center;
   padding-top: 6px; padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px));
-  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 .tabs-inner { display: flex; width: 100%; max-width: 440px; }
 .tab {
-  flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  background: none; border: 0; border-radius: 8px; color: var(--muted); font: 500 .72rem var(--font-body); letter-spacing: .04em; cursor: pointer;
+  flex: 1; min-width: 0; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: none; border: 0; border-radius: 12px; color: var(--muted); font: 600 .72rem var(--font); cursor: pointer;
 }
-.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.tab[aria-current="page"] { color: var(--glow); }
-.tab:focus-visible, .row-btn:focus-visible, .sound-row:focus-visible, .filebtn:focus-within, .tm-inputs input:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
-.btn:disabled { opacity: .4; cursor: default; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
-.icon-btn.small { width: 36px; height: 36px; }
-.icon-btn.small svg { width: 16px; height: 16px; }
-
-/* ---------- rows that open something ---------- */
-.row-btn { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.row-value { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: .95rem; }
-.row-value span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 15ch; }
-#citySheet { z-index: 21; }
-#sounds { z-index: 22; }
-.filebtn { display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tab[aria-current="page"] { color: var(--accent); }
 
 /* ---------- sound picker ---------- */
 .sound-item { display: flex; align-items: center; gap: 4px; }
 .sound-item + .sound-item { border-top: 1px solid var(--line); }
 .sound-item .icon-btn { margin-right: 12px; }
 .sound-row {
-  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px;
-  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px;
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.sound-row > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sound-row b { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sound-row small { color: var(--muted); font-size: .82rem; }
-.sound-row .tick { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
-.sound-row[aria-checked="true"] .tick { background: var(--good); border-color: var(--good); box-shadow: inset 0 0 0 4px var(--surface); }
+.sound-row > span { min-width: 0; }
+.sound-row b { display: block; font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sound-row .tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); }
+.sound-row[aria-checked="true"] .tick { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--surface); }
 
 /* ---------- world clock ---------- */
 .analog { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 4px; }
-.analog svg { width: min(56vw, 210px); height: auto; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--glow) 40%, transparent)); }
+.analog svg { width: min(56vw, 210px); height: auto; }
 .cities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.city { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.city { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: var(--surface); border-radius: 22px; }
 .city-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.city-info b { font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; letter-spacing: .04em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.city-info span { color: var(--muted); font-size: .88rem; }
-.city-time { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
-.city-time b { font-weight: 900; font-size: 2.4rem; line-height: 1; }
-.city-time small { font-family: var(--font-mono); font-size: .75rem; letter-spacing: .1em; color: var(--muted); }
+.city-info b { font-weight: 800; font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-info span { color: var(--muted); font-size: .88rem; font-weight: 500; }
+.city-time { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.city-time b { font-weight: 800; font-size: 1.9rem; line-height: 1; letter-spacing: -.02em; }
+.city-time small { font-size: .8rem; font-weight: 700; color: var(--muted); }
 
 /* ---------- stopwatch ---------- */
-.sw-face { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-block: 20px 8px; }
-.sw-time {
-  margin: 0; font-family: var(--font-display); font-weight: 900; line-height: .9; font-size: clamp(3.8rem, 21vw, 6rem);
-  font-variant-numeric: tabular-nums; text-shadow: 0 0 50px color-mix(in srgb, var(--glow) 60%, transparent);
-}
+.sw-face { display: flex; flex-direction: column; align-items: center; padding-block: 28px 12px; }
+.sw-time { margin: 0; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-size: clamp(3.2rem, 18vw, 4.8rem); font-variant-numeric: tabular-nums; }
 .sw-actions { display: flex; gap: 12px; }
 .sw-actions .btn { flex: 1; }
-.stop { background: var(--danger); color: #2A0808; }
-.laps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-.laps li { display: grid; grid-template-columns: 4.5rem 1fr 1fr; gap: 8px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.laps .lap-t { font-weight: 600; }
+.laps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+.laps li { display: grid; grid-template-columns: 4.5rem 1fr 1fr; gap: 8px; align-items: baseline; padding: 14px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.laps .lap-t { font-weight: 700; }
 .laps .best .lap-t { color: var(--good); }
 .laps .worst .lap-t { color: var(--danger); }
 .laps .total { text-align: right; color: var(--muted); }
@@ -300,27 +266,26 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
 .tm-inputs { display: flex; align-items: flex-start; justify-content: center; gap: 6px; padding-block: 12px 4px; }
 .tm-inputs label { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tm-inputs input {
-  width: 1.7em; padding: 0; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0; background: transparent; color: var(--bone);
-  text-align: center; font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 19vw, 5rem); line-height: 1.05; -moz-appearance: textfield; appearance: textfield;
+  width: 1.8em; padding: 0; border: 0; border-bottom: 3px solid var(--line); border-radius: 0; background: transparent; color: var(--text);
+  text-align: center; font-family: var(--font); font-weight: 800; font-size: clamp(3rem, 17vw, 4.4rem); line-height: 1.1; -moz-appearance: textfield; appearance: textfield;
 }
 .tm-inputs input::-webkit-outer-spin-button, .tm-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.tm-inputs i { font-style: normal; font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 19vw, 5rem); line-height: 1.05; color: var(--muted); }
+.tm-inputs i { font-style: normal; font-weight: 800; font-size: clamp(3rem, 17vw, 4.4rem); line-height: 1.1; color: var(--muted); }
 .tm-dial { position: relative; width: min(76vw, 300px); aspect-ratio: 1 / 1; margin: 8px auto 0; }
 .tm-dial svg { display: block; width: 100%; height: 100%; }
-.tm-dial .track { fill: none; stroke: var(--line-strong); stroke-width: 7; }
-.tm-dial .arc { fill: none; stroke: var(--glow); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 565.5; stroke-dashoffset: 0; filter: drop-shadow(0 0 8px var(--glow)); transition: stroke-dashoffset .25s linear; }
+.tm-dial .track { fill: none; stroke: var(--surface-2); stroke-width: 10; }
+.tm-dial .arc { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 565.5; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear; }
 .tm-dial.low .arc { stroke: var(--danger); }
 .tm-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .tm-readout p { margin: 0; }
-#tmLeft { font-family: var(--font-display); font-weight: 900; font-size: clamp(3.4rem, 18vw, 4.8rem); line-height: .95; font-variant-numeric: tabular-nums; }
+#tmLeft { font-weight: 800; font-size: clamp(3rem, 16vw, 4.2rem); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #tmRun[data-mode="done"] #tmCancel, #tmRun[data-mode="done"] #tmPlus { display: none; }
 #tmRun[data-mode="done"] #tmLeft { color: var(--danger); animation: blink 1s steps(2, start) infinite; }
 @keyframes blink { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { #tmRun[data-mode="done"] #tmLeft { animation: none; } .tm-dial .arc { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ringing .ring, .msg.swap, #active.slam, #flash.go { animation: none; }
-  :root, .meter span, .snooze, .switch, .switch::after, #toast { transition: none; }
+  .ringing .face, .msg.swap, #active.slam, #flash.go, #tmRun[data-mode="done"] #tmLeft { animation: none; }
+  body, .meter span, .snooze, .switch, .switch::after, #toast, .tm-dial .arc { transition: none; }
 }
 </style>
 </head>
@@ -331,19 +296,19 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     <header class="top">
       <h1>Alarm</h1>
       <div class="top-actions">
+        <button class="icon-btn" id="openImport" type="button" aria-label="Import alarms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg></button>
         <button class="icon-btn" id="add" type="button" aria-label="Add alarm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="icon-btn" id="openSettings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>
       </div>
     </header>
     <div class="next">
-      <span class="mono glow">Next alarm</span>
       <p class="next-main" id="nextMain">All off</p>
       <p class="next-sub" id="nextSub"></p>
+      <span class="pill" id="streak" hidden></span>
       <button class="link" id="skip" type="button" hidden>Skip once</button>
     </div>
     <ul class="alarms" id="alarms"></ul>
-    <button id="test" class="btn ghost" type="button">Try it: ring in 5 seconds</button>
-    <p class="note" id="bgNote">Each snooze can be shorter than the last, and a limit stops them. Keep this app open with the screen on.</p>
+    <button id="test" class="btn ghost" type="button">Try a test alarm</button>
   </section>
 
   <section id="world" class="screen" hidden>
@@ -353,12 +318,12 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     </header>
     <div class="analog">
       <svg id="analog" viewBox="0 0 200 200" role="img" aria-label="Analog clock showing your local time">
-        <circle cx="100" cy="100" r="96" fill="#10141B" stroke="var(--line-strong)" stroke-width="2"/>
+        <circle cx="100" cy="100" r="96" fill="#182A44" stroke="#2A4166" stroke-width="3"/>
         <g id="ticks"></g>
-        <line id="hH" x1="100" y1="100" x2="100" y2="58" stroke="#F4EFE8" stroke-width="6" stroke-linecap="round"/>
-        <line id="hM" x1="100" y1="100" x2="100" y2="34" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
-        <line id="hS" x1="100" y1="112" x2="100" y2="26" stroke="var(--glow)" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="100" cy="100" r="5" fill="var(--glow)"/>
+        <line id="hH" x1="100" y1="100" x2="100" y2="58" stroke="#F5F8FF" stroke-width="6" stroke-linecap="round"/>
+        <line id="hM" x1="100" y1="100" x2="100" y2="34" stroke="#F5F8FF" stroke-width="4" stroke-linecap="round"/>
+        <line id="hS" x1="100" y1="112" x2="100" y2="26" stroke="#FFC857" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="5" fill="#FFC857"/>
       </svg>
       <p class="mono glow" id="localLine"></p>
     </div>
@@ -369,7 +334,6 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     <header class="top"><h1>Stopwatch</h1></header>
     <div class="sw-face">
       <p class="sw-time" id="swTime" role="timer">00:00.00</p>
-      <p class="mono glow" id="swState">Ready</p>
     </div>
     <div class="sw-actions">
       <button class="btn ghost" id="swLap" type="button" disabled>Lap</button>
@@ -397,7 +361,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
         <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="90"/><circle class="arc" id="tmArc" cx="100" cy="100" r="90" transform="rotate(-90 100 100)"/></svg>
         <div class="tm-readout"><p id="tmLeft">05:00</p><p class="mono" id="tmState">Counting down</p></div>
       </div>
-      <button class="link" id="tmPlus" type="button" style="align-self:center">Add 1 minute</button>
+      <button class="link" id="tmPlus" type="button" style="align-self:center">+1 min</button>
       <div class="sw-actions">
         <button class="btn ghost" id="tmCancel" type="button">Cancel</button>
         <button class="btn primary" id="tmPause" type="button">Pause</button>
@@ -406,27 +370,24 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   </section>
 
   <section id="active" class="screen" hidden>
-    <div class="meter-row">
-      <span class="mono">Disappointment</span>
-      <div class="meter" id="meter" role="img" aria-label="Disappointment level 0 of 6"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-    </div>
-    <p class="mono ring-label" id="ringLabel">Alarm</p>
+    <div class="meter" id="meter" role="img" aria-label="Snooze level 0 of 6"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <p class="ring-label" id="ringLabel" hidden></p>
     <div class="clock" id="clock">00:00</div>
     <div class="face-wrap">
-      <i class="ring"></i><i class="ring r2"></i>
       <svg class="face" viewBox="0 0 120 120" role="img" aria-label="A face that grows more unimpressed with every snooze">
-        <circle cx="60" cy="60" r="56" fill="#10141B" stroke="var(--glow)" stroke-width="2.5"/>
-        <circle cx="44" cy="54" r="8" fill="#F4EFE8"/>
-        <circle cx="76" cy="54" r="8" fill="#F4EFE8"/>
-        <rect class="lid" x="35" y="45" width="18" height="0" fill="#10141B"/>
-        <rect class="lid" x="67" y="45" width="18" height="0" fill="#10141B"/>
-        <line id="browL" x1="32" y1="36" x2="55" y2="36" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
-        <line id="browR" x1="65" y1="36" x2="88" y2="36" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
-        <path id="mouth" d="M 40 88 Q 60 96 80 88" fill="none" stroke="#F4EFE8" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="56" fill="#182A44" stroke="var(--glow)" stroke-width="4"/>
+        <circle cx="44" cy="54" r="8" fill="#F5F8FF"/>
+        <circle cx="76" cy="54" r="8" fill="#F5F8FF"/>
+        <rect class="lid" x="35" y="45" width="18" height="0" fill="#182A44"/>
+        <rect class="lid" x="67" y="45" width="18" height="0" fill="#182A44"/>
+        <line id="browL" x1="32" y1="36" x2="55" y2="36" stroke="#F5F8FF" stroke-width="4" stroke-linecap="round"/>
+        <line id="browR" x1="65" y1="36" x2="88" y2="36" stroke="#F5F8FF" stroke-width="4" stroke-linecap="round"/>
+        <path id="mouth" d="M 40 88 Q 60 96 80 88" fill="none" stroke="#F5F8FF" stroke-width="4" stroke-linecap="round"/>
       </svg>
     </div>
     <p class="msg" id="msg" aria-live="polite"></p>
     <p class="stats mono" id="stats"></p>
+    <p class="cheer" id="cheer" hidden></p>
     <div class="actions">
       <button id="up" class="btn primary" type="button">I'm up</button>
       <button id="snooze" class="btn snooze" type="button">Snooze 5 min</button>
@@ -434,6 +395,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   </section>
 
   <section id="done" class="screen" hidden>
+    <svg class="done-icon" id="doneIcon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="#4ADE80"/><path d="M28 50l14 14 27-30" fill="none" stroke="#052E16" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <p class="big" id="doneMsg"></p>
     <p class="mono" id="doneSub"></p>
     <button id="back" class="btn primary" type="button">Back to alarms</button>
@@ -456,7 +418,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
       <button class="icon-btn" id="edClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="hero">
-      <label class="mono" for="edTime">Time</label>
+      <label class="sr-only" for="edTime">Time</label>
       <input type="time" id="edTime" class="big-time" value="07:00">
       <p class="mono glow" id="edSummary"></p>
     </div>
@@ -466,7 +428,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
       <div class="chips" id="edPresets"></div>
     </div>
     <div class="field">
-      <label class="mono" for="edLabel">Name</label>
+      <label class="sr-only" for="edLabel">Name</label>
       <input class="text" id="edLabel" type="text" maxlength="24" placeholder="Alarm name" autocomplete="off">
     </div>
     <div class="group">
@@ -501,11 +463,10 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
       <div class="row"><span class="row-label">24-hour clock</span><button class="switch" id="st24" type="button" role="switch" aria-checked="false" aria-label="24-hour clock"></button></div>
       <div class="row stack"><span class="mono" id="silLbl">Silence alarm after</span><div class="chips" id="stSilence" role="radiogroup" aria-labelledby="silLbl"></div></div>
       <div class="row">
-        <div><span class="row-label">Demo speed</span><p class="row-hint">A snooze lasts 8 seconds and a ringing alarm silences itself after 30 seconds, so you can try everything quickly.</p></div>
+        <div><span class="row-label">Demo speed</span><p class="row-hint">Snoozes last 8 seconds, so you can try it quickly.</p></div>
         <button class="switch" id="stDemo" type="button" role="switch" aria-checked="true" aria-label="Demo speed"></button>
       </div>
     </div>
-    <p class="note">If nobody answers, the alarm goes quiet after the time above and counts as slept through. Alarms are saved in this browser.</p>
     <button class="btn primary" id="stDone" type="button">Done</button>
   </div>
 </div>
@@ -531,11 +492,35 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     <div class="field">
       <span class="mono">My sounds</span>
       <div class="group" id="soundCustom" role="radiogroup" aria-label="My sounds"></div>
-      <label class="btn ghost filebtn" for="soundFile">Add from this device</label>
+      <label class="btn ghost filebtn" for="soundFile">Add a sound</label>
       <input class="sr-only" type="file" id="soundFile" accept="audio/*">
-      <p class="note">Pick any audio file (MP3, M4A, WAV or OGG) up to 8 MB. It stays in this browser and loops while the alarm rings.</p>
     </div>
     <button class="btn primary" id="sndDone" type="button">Done</button>
+  </div>
+</div>
+
+<div class="sheet" id="importSheet" role="dialog" aria-modal="true" aria-labelledby="impTitle" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="impTitle">Import alarms</h2>
+      <button class="icon-btn" id="impClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="field">
+      <span class="mono" id="impDaysLbl">Repeat</span>
+      <div class="chips" id="impDays" role="radiogroup" aria-labelledby="impDaysLbl"></div>
+    </div>
+    <div class="field" id="impNative" hidden>
+      <span class="mono">From your Clock app</span>
+      <button class="btn ghost" id="impRead" type="button">Read next alarm</button>
+      <div class="found" id="impFound" hidden><div><b id="impFoundT"></b><span id="impFoundD"></span></div><button class="btn primary" id="impAdd" type="button">Add</button></div>
+      <p class="note">Android only shares the next alarm. Switch it off in Clock, then read again for the one after.</p>
+      <button class="btn ghost" id="impOpen" type="button">Open Clock app</button>
+    </div>
+    <div class="field">
+      <span class="mono">Type several times</span>
+      <input class="text" id="impTimes" type="text" placeholder="6:30, 7:00, 7:15 pm" autocomplete="off" aria-label="Times, separated by commas">
+      <button class="btn primary" id="impBulk" type="button">Add alarms</button>
+    </div>
   </div>
 </div>
 
@@ -558,13 +543,19 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     3: ["I'm just a clock, and even I expected more.", "Whatever. I'll be here.", "I stopped keeping score. It was a lot.", "Honestly, I'm tired too. Of this.", "We both know how this ends.", "Sigh.", "{n} snoozes. I'm out of words."],
     last: ["That's every snooze you had. No more.", "Out of snoozes. Now what?", "You used them all. Impressive, really."]
   };
-  var GLOW = ['#35E0C8', '#E9C45A', '#FF9B3D', '#FF5C2B', '#F3262F', '#D4123F'];
-  var SNZ = ['#3A4252', '#6E3A44', '#9A2C36', '#B8202A', '#CC1A22', '#DC1414'];
+  var GLOW = ['#FFC857', '#FFB347', '#FF9B3D', '#FF7A3D', '#FF5C4D', '#FF4D6D'];
+  var SNZ = ['#3A4F73', '#7A3A52', '#9A2C3E', '#B8202E', '#CC1A26', '#DC1420'];
+  var HEAT_BG = ['#0F1B2D', '#231D33', '#341A2E', '#44172A', '#541426', '#640F22'];
+  var UP0 = ["Up on the first ring. Brilliant.", "No snooze. That's how it's done.", "You did it. Today starts well.", "That's discipline. Proud of you.", "First ring and you're up. Great start."];
+  var UP1 = ["Up after {n} snooze. Good. Try zero tomorrow.", "You got up. That's what counts.", "Nice recovery. Let's make today count."];
+  var UPX = ["Rough start, strong finish. You're up.", "Up is up. Today is still yours.", "You made it. Tomorrow, one less snooze."];
+  var NICE = ['Good call.', 'Nice plan.', 'Early start ahead.', 'Set. You got this.'];
+  var CHEER = ["Getting up now still counts.", "One tap and you're up.", "You've got this.", "Up now beats up later."];
   var MOUTH = [8, 2, -4, -8, -11, -14];
   var DEMO_SNOOZE_MS = 8000, DEMO_SILENCE_MS = 30000;
 
   /* ---------- state ---------- */
-  var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' } };
+  var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' }, stats: { streak: 0, best: 0, total: 0 } };
   var st = { mode: 'idle', cur: null, snoozes: 0, lost: 0, snoozeEnd: 0, ringStart: 0, recent: [] };
   var face = { lid: 0, s: MOUTH[0], b: 0 };
   var ctx = null, master = null, wake = null, testAt = 0, lastClock = '', worldKey = '', ed = null, toastTimer = null, delTimer = null, retStack = [];
@@ -579,7 +570,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   function load() {
     try {
       var o = JSON.parse(localStorage.getItem(KEY));
-      if (o && o.alarms) { store.alarms = o.alarms; if (o.world) store.world = o.world; for (var k in (o.settings || {})) store.settings[k] = o.settings[k]; return true; }
+      if (o && o.alarms) { store.alarms = o.alarms; if (o.world) store.world = o.world; if (o.stats) store.stats = o.stats; for (var k in (o.settings || {})) store.settings[k] = o.settings[k]; return true; }
     } catch (e) {}
     return false;
   }
@@ -659,6 +650,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   function show(id) {
     ['list', 'world', 'stopwatch', 'timer', 'active', 'done'].forEach(function (s) { $(s).hidden = s !== id; });
     $('tabs').hidden = id === 'active' || id === 'done';
+    document.body.classList.toggle('full', id === 'active' || id === 'done');
     window.scrollTo(0, 0);
   }
   function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
@@ -809,7 +801,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   function render() {
     var sorted = store.alarms.slice().sort(function (x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; });
     $('alarms').innerHTML = sorted.length ? sorted.map(rowHtml).join('') : '<li class="empty">No alarms yet. Tap + to add one.</li>';
-    renderNext();
+    renderNext(); renderStreak();
     if (store.alarms.some(function (a) { return a.on; })) keepAwake();
     nativeSync();
   }
@@ -821,7 +813,13 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     setText($('nextSub'), dayLabel(n.ts) + ', ' + f.t + (f.ap ? ' ' + f.ap : '') + (n.a.label ? ' · ' + n.a.label : ''));
     $('skip').hidden = !(n.a.days.length && !(n.a.skipTs > Date.now()));
   }
-  function ringsIn(a) { var ts = nextOcc(a, Date.now()); return ts ? 'Alarm will ring in ' + longDur(ts - Date.now()) : ''; }
+  function renderStreak() {
+    var p = $('streak'), n = store.stats.streak;
+    p.hidden = !(n > 0);
+    setText(p, n === 1 ? '1 clean wake-up' : n + ' clean wake-ups in a row');
+  }
+  function nice(a) { var t = ringsIn(a); return t ? NICE[Math.floor(Math.random() * NICE.length)] + ' ' + t : ''; }
+  function ringsIn(a) { var ts = nextOcc(a, Date.now()); return ts ? 'Rings in ' + longDur(ts - Date.now()) : ''; }
 
   $('alarms').addEventListener('click', function (e) {
     var li = e.target.closest('.alarm');
@@ -831,7 +829,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     if (e.target.closest('.switch')) {
       ensureAudio();
       a.on = !a.on;
-      if (a.on) { a.armedAt = Date.now(); a.skipTs = 0; toast(ringsIn(a)); }
+      if (a.on) { a.armedAt = Date.now(); a.skipTs = 0; toast(nice(a)); }
       save(); render();
     } else if (e.target.closest('.alarm-main')) {
       openEditor(a.id);
@@ -847,7 +845,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   $('test').addEventListener('click', function () {
     ensureAudio();
     testAt = testAt ? 0 : Date.now() + 5000;
-    if (!testAt) setText($('test'), 'Try it: ring in 5 seconds');
+    if (!testAt) setText($('test'), 'Try a test alarm');
   });
 
   /* ---------- sheets ---------- */
@@ -858,10 +856,10 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     var r = retStack.pop();
     if (r && r.focus && document.body.contains(r)) r.focus();
   }
-  function closeAllSheets() { ['editor', 'settings', 'citySheet', 'sounds'].forEach(function (s) { $(s).hidden = true; }); retStack = []; stopPreview(); }
+  function closeAllSheets() { ['editor', 'settings', 'citySheet', 'sounds', 'importSheet'].forEach(function (s) { $(s).hidden = true; }); retStack = []; stopPreview(); }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    ['sounds', 'citySheet', 'editor', 'settings'].some(function (id) { if ($(id).hidden) return false; closeSheet(id); return true; });
+    ['sounds', 'importSheet', 'citySheet', 'editor', 'settings'].some(function (id) { if ($(id).hidden) return false; closeSheet(id); return true; });
   });
   function bindSwitch(id, fn) {
     $(id).addEventListener('click', function () {
@@ -957,7 +955,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     if (ed.id) { for (var i = 0; i < store.alarms.length; i++) if (store.alarms[i].id === ed.id) store.alarms[i] = a; }
     else store.alarms.push(a);
     save(); render(); closeSheet('editor');
-    toast(ringsIn(a));
+    toast(nice(a));
   });
   $('edDelete').addEventListener('click', function () {
     var b = this;
@@ -1008,12 +1006,13 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   function setHeat(n) {
     var lv = Math.min(5, n);
     root.style.setProperty('--glow', GLOW[lv]);
-    root.style.setProperty('--pow', String(22 + lv * 7));
+    root.style.setProperty('--page', HEAT_BG[lv]);
     $('snooze').style.background = SNZ[lv];
     var segs = $('meter').children, on = Math.min(6, n);
     for (var i = 0; i < segs.length; i++) segs[i].classList.toggle('on', i < on);
-    $('meter').setAttribute('aria-label', 'Disappointment level ' + on + ' of 6');
+    $('meter').setAttribute('aria-label', 'Snooze level ' + on + ' of 6');
   }
+  function setGood() { root.style.setProperty('--page', '#0D3B2E'); root.style.setProperty('--glow', '#4ADE80'); }
   function setMsg(text) {
     var m = $('msg');
     m.textContent = text;
@@ -1038,15 +1037,18 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   }
   function renderStats() {
     var s = st.cur.snooze;
-    var base = st.snoozes === 0 ? 'First ring' : st.snoozes + ' of ' + s.max + ' snoozes / ' + st.lost + ' min lost';
+    var base = st.snoozes === 0 ? '' : st.snoozes + ' of ' + s.max + ' snoozes · ' + st.lost + ' min lost';
     if (st.mode === 'snoozed') {
       var left = Math.max(0, Math.ceil((st.snoozeEnd - Date.now()) / 1000));
-      base = 'Back in ' + Math.floor(left / 60) + ':' + pad(left % 60) + ' / ' + base;
+      base = 'Back in ' + Math.floor(left / 60) + ':' + pad(left % 60) + (base ? ' · ' + base : '');
     }
     setText($('stats'), base);
   }
   function renderSnoozeBtn() {
-    var b = $('snooze'), s = st.cur.snooze;
+    var b = $('snooze'), s = st.cur.snooze, c = $('cheer');
+    setText($('up'), st.snoozes ? "I'm up now" : "I'm up");
+    c.hidden = st.snoozes === 0;
+    if (!c.hidden) setText(c, CHEER[st.snoozes % CHEER.length]);
     b.hidden = !s.on;
     if (!s.on) return;
     if (st.mode === 'snoozed') { b.disabled = true; b.textContent = 'Snoozed'; }
@@ -1063,7 +1065,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     st.mode = 'ringing'; st.ringStart = Date.now();
     show('active');
     $('active').classList.add('ringing');
-    setText($('ringLabel'), st.cur.label || 'Alarm');
+    setText($('ringLabel'), st.cur.label || ''); $('ringLabel').hidden = !st.cur.label;
     setHeat(st.snoozes); setFace(st.snoozes);
     setMsg(pick(st.snoozes));
     renderSnoozeBtn(); renderStats();
@@ -1084,27 +1086,32 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     setMsg(pick(st.snoozes));
     renderSnoozeBtn(); renderStats();
   }
-  function endRing(msg, sub, heat) {
+  function endRing(msg, sub, heat, good) {
     stopBeeping(); nativeCancelSnooze();
     $('active').classList.remove('ringing');
     $('doneMsg').textContent = msg; $('doneSub').textContent = sub;
-    setHeat(heat);
+    $('doneIcon').hidden = !good;
+    if (good) setGood(); else setHeat(heat);
     st.mode = 'idle'; st.cur = null; st.snoozes = 0; st.lost = 0;
     try { if (wake) wake.release(); } catch (e) {}
     show('done');
   }
+  function bump(clean) {
+    var t = store.stats;
+    if (clean) { t.streak += 1; t.best = Math.max(t.best, t.streak); t.total += 1; } else t.streak = 0;
+    save(); return t;
+  }
+  function praise(list) { return list[Math.floor(Math.random() * list.length)]; }
   function wakeUp() {
     chime();
-    var n = st.snoozes, m = st.lost;
-    endRing(
-      n === 0 ? "Up on the first ring. That's how it's done." :
-      n <= 2 ? 'Up after ' + n + (n === 1 ? ' snooze' : ' snoozes') + '. Fine. Tomorrow, try zero.' :
-      'Up after ' + n + ' snoozes. I\'m still here, but wow.',
-      n === 0 ? 'No minutes lost' : m + ' minutes of your morning went to snoozing', n);
+    var n = st.snoozes, m = st.lost, t = bump(n === 0), msg, sub;
+    if (n === 0) { msg = praise(UP0); sub = t.streak > 1 ? t.streak + ' clean wake-ups in a row' : 'No minutes lost'; }
+    else { msg = praise(n <= 2 ? UP1 : UPX).replace('{n}', n); sub = m + ' min went to snoozing. Fresh start tomorrow.'; }
+    endRing(msg, sub, n, true);
   }
   function missed() {
-    var n = st.snoozes, m = st.lost;
-    endRing('You slept through it.', 'Silenced after ' + (store.settings.demo ? '30 seconds' : store.settings.silence + ' minutes') + (n ? ' / ' + m + ' min lost to snoozing' : ''), 5);
+    bump(false);
+    endRing('You slept through it.', 'A new chance tomorrow.', 5, false);
   }
   $('snooze').addEventListener('click', doSnooze);
   $('up').addEventListener('click', wakeUp);
@@ -1137,7 +1144,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
       if (!$('list').hidden && $('editor').hidden && $('settings').hidden) render();
     }
     if (testAt) {
-      if (now >= testAt) { testAt = 0; setText($('test'), 'Try it: ring in 5 seconds'); fire(makeAlarm({ label: 'Test alarm' })); return; }
+      if (now >= testAt) { testAt = 0; setText($('test'), 'Try a test alarm'); fire(makeAlarm({ label: 'Test alarm' })); return; }
       setText($('test'), 'Ringing in ' + Math.ceil((testAt - now) / 1000) + ' s. Tap to cancel');
     }
     if (st.mode === 'idle') checkAlarms(now);
@@ -1176,12 +1183,12 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     return 'Missing sound';
   }
   function soundItem(v, name, desc, id) {
-    return '<div class="sound-item"><button type="button" class="sound-row" role="radio" aria-checked="' + (pk.value === v) + '" data-v="' + esc(v) + '"><span><b>' + esc(name) + '</b><small>' + esc(desc) + '</small></span><i class="tick"></i></button>' +
+    return '<div class="sound-item"><button type="button" class="sound-row" role="radio" aria-checked="' + (pk.value === v) + '" data-v="' + esc(v) + '"><span><b>' + esc(name) + '</b></span><i class="tick"></i></button>' +
       (id ? '<button type="button" class="icon-btn small" data-del="' + esc(id) + '" aria-label="Remove ' + esc(name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : '') + '</div>';
   }
   function renderSounds() {
     $('soundBuiltin').innerHTML = BUILTIN.map(function (b) { return soundItem(b[0], b[0], b[1]); }).join('');
-    $('soundCustom').innerHTML = customs.length ? customs.map(function (c) { return soundItem('file:' + c.id, c.name, 'From this device', c.id); }).join('') : '<div class="row"><span class="row-hint">Nothing here yet.</span></div>';
+    $('soundCustom').innerHTML = customs.length ? customs.map(function (c) { return soundItem('file:' + c.id, c.name, 'From this device', c.id); }).join('') : '<div class="row"><span class="row-hint">None yet</span></div>';
   }
   function openSounds(target) {
     pk = { target: target, value: target === 'alarm' ? ed.a.sound : store.settings.timerSound };
@@ -1298,7 +1305,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     for (var i = 0; i < 60; i++) {
       var a = i * Math.PI / 30, big = i % 5 === 0, r2 = big ? 82 : 88;
       t += '<line x1="' + (100 + Math.sin(a) * 92).toFixed(1) + '" y1="' + (100 - Math.cos(a) * 92).toFixed(1) + '" x2="' + (100 + Math.sin(a) * r2).toFixed(1) + '" y2="' + (100 - Math.cos(a) * r2).toFixed(1) +
-        '" stroke="' + (big ? '#F4EFE8' : 'rgba(244,239,232,.3)') + '" stroke-width="' + (big ? 3 : 1.5) + '" stroke-linecap="round"/>';
+        '" stroke="' + (big ? '#F5F8FF' : '#4A6288') + '" stroke-width="' + (big ? 3 : 1.5) + '" stroke-linecap="round"/>';
     }
     $('ticks').innerHTML = t;
     $('addCity').addEventListener('click', function () { $('citySearch').value = ''; renderCityList(); openSheet('citySheet'); $('citySheet').scrollTop = 0; $('citySearch').focus(); });
@@ -1333,7 +1340,6 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     go.className = 'btn ' + (sw.running ? 'stop' : 'primary');
     lap.textContent = sw.running ? 'Lap' : 'Reset';
     lap.disabled = !sw.running && sw.acc === 0 && !sw.laps.length;
-    setText($('swState'), sw.running ? 'Running' : sw.acc ? 'Stopped' : 'Ready');
   }
   function renderLaps() {
     var L = sw.laps, items = L.map(function (t, i) { return { n: i + 1, lap: t - (i ? L[i - 1] : 0), total: t }; }), best = null, worst = null;
@@ -1432,10 +1438,68 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     else if (tm.mode === 'done' && now - tm.doneAt > silenceMs()) stopLoop('timer');
   }
 
+  /* ---------- import ---------- */
+  function nat() { return window.UnsnoozeNative || null; }
+  var IMP_DAYS = [['Once', []], ['Weekdays', [1, 2, 3, 4, 5]], ['Weekends', [0, 6]], ['Every day', [0, 1, 2, 3, 4, 5, 6]]];
+  function parseTimes(text) {
+    var out = [], re = /(\d{1,2})(?:[:.h](\d{2}))?\s*(a|p)?\.?(?:m\.?)?/gi, m;
+    while ((m = re.exec(text))) {
+      var h = +m[1], mi = m[2] ? +m[2] : 0, ap = m[3] ? m[3].toLowerCase() : '';
+      if (mi > 59) continue;
+      if (ap) { if (h < 1 || h > 12) continue; h = h % 12 + (ap === 'p' ? 12 : 0); } else if (h > 23) continue;
+      var t = pad(h) + ':' + pad(mi);
+      if (out.indexOf(t) < 0) out.push(t);
+    }
+    return out;
+  }
+  function addImported(times, days) {
+    var added = 0;
+    times.forEach(function (t) {
+      if (store.alarms.some(function (a) { return a.time === t && sameDays(a.days, days); })) return;
+      var a = makeAlarm({ time: t, days: days.slice() });
+      a.armedAt = Date.now(); store.alarms.push(a); added++;
+    });
+    save(); render();
+    if (added) { closeSheet('importSheet'); toast(added === 1 ? 'Alarm added. Nice.' : added + ' alarms added. Nice.'); }
+    else toast('Those are already in your list');
+  }
+  function initImport() {
+    var pickDays = 0, foundTime = '';
+    seg($('impDays'), [0, 1, 2, 3], 0, function (i) { return IMP_DAYS[i][0]; }, function (i) { pickDays = i; });
+    $('openImport').addEventListener('click', function () {
+      var n = nat();
+      $('impNative').hidden = !(n && n.nextClockAlarm);
+      $('impFound').hidden = true; $('impTimes').value = '';
+      openSheet('importSheet'); $('importSheet').scrollTop = 0;
+    });
+    $('impClose').addEventListener('click', function () { closeSheet('importSheet'); });
+    $('impRead').addEventListener('click', function () {
+      var ts = 0;
+      try { ts = +nat().nextClockAlarm(); } catch (e) {}
+      if (!ts) { $('impFound').hidden = true; toast('No other alarm found in Clock'); return; }
+      var d = new Date(ts); foundTime = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      var f = fmtTime(foundTime);
+      setText($('impFoundT'), f.t + (f.ap ? ' ' + f.ap : '')); setText($('impFoundD'), dayLabel(ts));
+      $('impFound').hidden = false;
+    });
+    $('impAdd').addEventListener('click', function () { if (foundTime) addImported([foundTime], IMP_DAYS[pickDays][1]); });
+    $('impOpen').addEventListener('click', function () { try { nat().openClock(); } catch (e) { toast('Could not open Clock'); } });
+    $('impBulk').addEventListener('click', function () {
+      var t = parseTimes($('impTimes').value);
+      if (!t.length) { toast('Type a time like 6:30 or 7 pm'); return; }
+      addImported(t, IMP_DAYS[pickDays][1]);
+    });
+  }
+
+  /* ---------- no zoom ---------- */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '=' || e.key === '0')) e.preventDefault(); });
+
   /* ---------- native bridge (Android) ----------
      window.UnsnoozeNative is added by MainActivity.kt. Without it (a plain browser) all of this is skipped. */
   var lastSync = '';
-  function nat() { return window.UnsnoozeNative || null; }
   function nativeSync() {
     var n = nat();
     if (!n) return;
@@ -1483,7 +1547,6 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
     var tries = 0;
     (function wait() {
       if (nat()) {
-        setText($('bgNote'), 'Each snooze can be shorter than the last, and a limit stops them. Alarms ring even when the app is closed.');
         nativeSync(); checkNativeRing();
         return;
       }
@@ -1494,7 +1557,7 @@ input[type="range"] { width: 100%; accent-color: var(--good); }
   /* ---------- start ---------- */
   if (!load()) { seed(); save(); }
   drawFace(); setHeat(0); render();
-  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot();
+  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport();
 })();
 </script>
 </body>

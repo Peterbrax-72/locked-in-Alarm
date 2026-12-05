@@ -92,6 +92,26 @@ object AlarmStore {
         alarmManager(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(ts, showIntent(ctx)), pi)
     }
 
+    /** Removes our own next-alarm entry, so the system's next alarm clock can only be one from another app. */
+    fun cancelNext(ctx: Context) {
+        alarmManager(ctx).cancel(PendingIntent.getBroadcast(ctx, REQ_NEXT, Intent(ctx, AlarmReceiver::class.java), flags()))
+    }
+
+    /**
+     * Android does not let apps read the Clock app's alarm list. The only thing it shares is the
+     * next alarm. We pause our own alarm, read it, and put ours back. Returns 0 if there is none.
+     */
+    fun nextOtherAlarm(ctx: Context): Long {
+        cancelNext(ctx)
+        val t = try {
+            alarmManager(ctx).nextAlarmClock?.triggerTime ?: 0L
+        } catch (e: Exception) {
+            0L
+        }
+        schedule(ctx, System.currentTimeMillis())
+        return t
+    }
+
     fun cancelSnooze(ctx: Context) {
         alarmManager(ctx).cancel(PendingIntent.getBroadcast(ctx, REQ_SNOOZE, Intent(ctx, AlarmReceiver::class.java), flags()))
     }
