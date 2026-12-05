@@ -169,69 +169,61 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   font-size: clamp(3.4rem, 19vw, 4.8rem); font-variant-numeric: tabular-nums;
 }
 .clock .ap { margin-left: 8px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0; color: var(--muted); }
-/* ---------- the character ---------- */
-.stage { position: relative; height: 160px; overflow: hidden; margin-inline: -18px; flex: none; }
+/* ---------- the avatar ---------- */
+.stage { position: relative; height: 190px; overflow: hidden; margin-inline: -18px; flex: none; }
 #done .stage { width: calc(100% + 36px); }
-.actor { width: 140px; height: 160px; margin: 0 auto; transition: transform 1.5s ease-in-out; }
+#avatarSlot .stage { margin-inline: 0; width: 100%; border-radius: 22px; background: var(--surface); }
+.actor { width: 176px; height: 190px; margin: 0 auto; transition: transform 1.5s ease-in-out; }
 .actor.off-left { transform: translateX(-110vw); }
 .actor.off-right { transform: translateX(110vw); }
-.chr { display: block; width: 100%; height: 100%; overflow: visible; }
-.chr g, .chr line, .chr path, .chr .brow { transform-box: view-box; }
-.chr #armL, .chr #armR, .chr #legL, .chr #legR, .chr .brow, .chr .lid, .chr .head, .chr .all { transition: transform .5s ease, opacity .3s; }
+.chr { display: block; width: 100%; height: 100%; --skin: #EFC3A0; --skin-sh: #DBA27B; --hair: #5A3A22; }
+.chr g, .chr line, .chr path, .chr .brow, .chr rect { transform-box: view-box; }
+.chr .skin { fill: var(--skin); } .chr .skin-sh { fill: var(--skin-sh); }
+.chr .hairc { fill: var(--hair); }
+.chr .skin-s { stroke: var(--skin); } .chr .sleeve { stroke: #FF9B7D; }
 .chr .eye { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4.6s infinite; }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
-.chr .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
-.chr .mouth { display: none; fill: none; stroke: #5B2A00; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
-.chr .m-joy { fill: #5B2A00; }
-.chr .brow { stroke: #5B2A00; stroke-width: 5; stroke-linecap: round; }
-.chr .cheek { opacity: 0; }
-.chr .finger { opacity: 0; }
-.chr #armL { transform-origin: 74px 122px; transform: rotate(10deg); }
-.chr #armR { transform-origin: 126px 122px; transform: rotate(-10deg); }
-.chr #legL { transform-origin: 88px 168px; }
-.chr #legR { transform-origin: 112px 168px; }
-.chr .head { transform-origin: 100px 110px; }
-.chr .all { transform-origin: 100px 212px; }
-.chr #browL { transform-origin: 84px 52px; }
-.chr #browR { transform-origin: 116px 52px; }
-/* poses */
-.chr[data-pose="shrug"] #armL { transform: rotate(40deg); }
-.chr[data-pose="shrug"] #armR { transform: rotate(-40deg); }
-.chr[data-pose="point"] #armR { transform: rotate(-145deg); animation: tap 1s ease-in-out infinite; }
-.chr[data-pose="point"] .finger { opacity: 1; }
-@keyframes tap { 0%, 100% { transform: rotate(-145deg); } 50% { transform: rotate(-134deg); } }
-.chr[data-pose="crossed"] #armL { transform: rotate(-65deg); }
-.chr[data-pose="crossed"] #armR { transform: rotate(65deg); }
-.chr[data-pose="cheer"] #armL { transform: rotate(145deg); }
-.chr[data-pose="cheer"] #armR { transform: rotate(-145deg); }
+.chr .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); fill: var(--skin); transition: transform .5s ease; }
+.chr .mouth { display: none; fill: none; stroke: #8A3B3B; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.chr .m-joy { fill: #7A2E2E; stroke: none; }
+.chr .brow { fill: none; stroke: var(--hair); stroke-width: 5.5; stroke-linecap: round; transition: transform .5s ease; }
+.chr .cheek { opacity: 0; transition: opacity .4s; }
+.chr .head { transform-origin: 120px 140px; transition: transform .5s ease; }
+.chr .all { transform-origin: 120px 260px; }
+.chr #browL { transform-origin: 97px 73px; } .chr #browR { transform-origin: 143px 73px; }
+.chr .fore { transform-origin: 212px 238px; }
+.chr .hs, .chr .pose, .chr .teeth { display: none; }
+.chr[data-hair="short"] .hs-short, .chr[data-hair="long"] .hs-long, .chr[data-hair="curly"] .hs-curly { display: block; }
+.chr[data-pose="idle"] .pose-idle, .chr[data-pose="point"] .pose-point, .chr[data-pose="shrug"] .pose-shrug,
+.chr[data-pose="crossed"] .pose-crossed, .chr[data-pose="cheer"] .pose-cheer { display: block; animation: popin .3s ease; }
+.chr[data-pose="point"] .pose-point .fore { animation: tap 1s ease-in-out infinite; }
+@keyframes popin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tap { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(7deg); } }
 .chr[data-pose="cheer"] .all { animation: jump .7s ease-in-out infinite; }
-@keyframes jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px); } }
+@keyframes jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } }
 /* moods */
 .chr[data-mood="0"] .m-smile, .chr[data-mood="1"] .m-flat, .chr[data-mood="2"] .m-frown, .chr[data-mood="3"] .m-frown,
-.chr[data-mood="4"] .m-wavy, .chr[data-mood="5"] .m-bigfrown, .chr[data-mood="sad"] .m-bigfrown, .chr[data-mood="joy"] .m-joy { display: block; }
-.chr[data-mood="0"] .cheek, .chr[data-mood="joy"] .cheek { opacity: 1; }
+.chr[data-mood="4"] .m-wavy, .chr[data-mood="5"] .m-bigfrown, .chr[data-mood="sad"] .m-bigfrown, .chr[data-mood="joy"] .m-joy, .chr[data-mood="joy"] .teeth { display: block; }
+.chr[data-mood="0"] .cheek, .chr[data-mood="joy"] .cheek { opacity: .5; }
 .chr[data-mood="0"] .brow, .chr[data-mood="joy"] .brow { transform: translateY(-4px); }
 .chr[data-mood="2"] #browL { transform: rotate(8deg); } .chr[data-mood="2"] #browR { transform: rotate(-8deg); }
 .chr[data-mood="3"] #browL { transform: rotate(14deg); } .chr[data-mood="3"] #browR { transform: rotate(-14deg); }
 .chr[data-mood="4"] #browR { transform: translateY(-6px); }
-.chr[data-mood="5"] #browL { transform: rotate(24deg); } .chr[data-mood="5"] #browR { transform: rotate(-24deg); }
-.chr[data-mood="sad"] #browL { transform: rotate(-18deg); } .chr[data-mood="sad"] #browR { transform: rotate(18deg); }
-.chr[data-mood="1"] .lid { transform: scaleY(.55); } .chr[data-mood="2"] .lid { transform: scaleY(.35); }
-.chr[data-mood="3"] .lid { transform: scaleY(.5); } .chr[data-mood="4"] .lid { transform: scaleY(.25); }
-.chr[data-mood="5"] .lid { transform: scaleY(.45); } .chr[data-mood="sad"] .lid { transform: scaleY(.3); }
-.chr[data-mood="1"] .head { transform: rotate(5deg); } .chr[data-mood="4"] .head { transform: rotate(-7deg); }
-.chr[data-mood="4"] .pupil { animation: roll 2.4s ease-in-out infinite; }
-@keyframes roll { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(4px, -5px); } 50% { transform: translate(0, -6px); } 75% { transform: translate(-4px, -5px); } }
-.chr[data-mood="5"] #legR { animation: foot .45s ease-in-out infinite; }
-@keyframes foot { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+.chr[data-mood="5"] #browL { transform: rotate(22deg); } .chr[data-mood="5"] #browR { transform: rotate(-22deg); }
+.chr[data-mood="sad"] #browL { transform: rotate(-16deg); } .chr[data-mood="sad"] #browR { transform: rotate(16deg); }
+.chr[data-mood="1"] .lid { transform: scaleY(1); } .chr[data-mood="2"] .lid { transform: scaleY(.65); }
+.chr[data-mood="3"] .lid { transform: scaleY(.85); } .chr[data-mood="4"] .lid { transform: scaleY(.55); }
+.chr[data-mood="5"] .lid { transform: scaleY(.8); } .chr[data-mood="sad"] .lid { transform: scaleY(.6); }
+.chr[data-mood="1"] .head { transform: rotate(4deg); } .chr[data-mood="4"] .head { transform: rotate(-6deg); } .chr[data-mood="sad"] .head { transform: rotate(3deg) translateY(4px); }
+.chr[data-mood="4"] .pupil, .chr[data-mood="4"] .glint { animation: roll 2.4s ease-in-out infinite; }
+@keyframes roll { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(4px, -4px); } 50% { transform: translate(0, -5px); } 75% { transform: translate(-4px, -4px); } }
+.chr[data-mood="5"] .head { animation: shake5 .5s ease-in-out infinite; }
+@keyframes shake5 { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 /* walking */
-.chr.walking #legL { animation: step .6s ease-in-out infinite; }
-.chr.walking #legR { animation: step .6s ease-in-out -.3s infinite; }
-.chr.walking #armL { animation: step .6s ease-in-out -.3s infinite; }
-.chr.walking #armR { animation: step .6s ease-in-out infinite; }
-.chr.walking .all { animation: hop .3s ease-in-out infinite; }
-@keyframes step { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
-@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.chr.walking .all { animation: sway .6s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 25% { transform: rotate(0) translateY(-6px); } 50% { transform: rotate(1.6deg) translateY(0); } 75% { transform: rotate(0) translateY(-6px); } }
+.swatch { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 0 transparent; cursor: pointer; padding: 0; }
+.swatch[aria-checked="true"] { border-color: var(--text); }
 .clock.nudge { animation: nudge 1.2s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .msg {
@@ -434,27 +426,78 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
     <p class="ring-label" id="ringLabel" hidden></p>
     <div class="clock" id="clock">00:00</div>
     <div class="stage" id="stage"><div class="actor" id="actor">
-      <svg class="chr" id="chr" viewBox="0 0 200 220" data-mood="0" data-pose="point" role="img" aria-label="An animated character reacting to your snoozes">
-        <ellipse cx="100" cy="212" rx="38" ry="5" fill="#0A1424" opacity=".35"/>
+      <svg class="chr" id="chr" viewBox="0 0 240 260" data-mood="0" data-pose="point" data-hair="short" role="img" aria-label="An animated character reacting to your snoozes">
+        <defs>
+          <clipPath id="eyeClipL"><ellipse cx="98" cy="92" rx="12" ry="9"/></clipPath>
+          <clipPath id="eyeClipR"><ellipse cx="142" cy="92" rx="12" ry="9"/></clipPath>
+        </defs>
         <g class="all">
-          <g id="legL"><rect x="82" y="166" width="12" height="36" rx="6" fill="#8FA6C9"/><ellipse cx="86" cy="204" rx="12" ry="6" fill="#F5F8FF"/></g>
-          <g id="legR"><rect x="106" y="166" width="12" height="36" rx="6" fill="#8FA6C9"/><ellipse cx="114" cy="204" rx="12" ry="6" fill="#F5F8FF"/></g>
-          <rect x="70" y="108" width="60" height="68" rx="28" fill="#FF7A59"/>
-          <g id="armL"><line x1="74" y1="122" x2="74" y2="164" stroke="#FFA085" stroke-width="12" stroke-linecap="round"/><circle cx="74" cy="168" r="7" fill="#FFC857"/></g>
-          <g id="armR"><line x1="126" y1="122" x2="126" y2="164" stroke="#FFA085" stroke-width="12" stroke-linecap="round"/><line class="finger" x1="126" y1="170" x2="126" y2="188" stroke="#FFC857" stroke-width="5" stroke-linecap="round"/><circle cx="126" cy="168" r="7" fill="#FFC857"/></g>
+          <path class="hs hs-long hairc" d="M62 90 C54 40 84 14 120 14 C156 14 186 40 178 90 L192 230 Q120 246 48 230 Z"/>
+          <g class="hs hs-curly hairc"><circle cx="70" cy="74" r="26"/><circle cx="64" cy="104" r="24"/><circle cx="170" cy="74" r="26"/><circle cx="176" cy="104" r="24"/><circle cx="94" cy="36" r="28"/><circle cx="146" cy="36" r="28"/><circle cx="120" cy="30" r="30"/></g>
+          <rect class="skin" x="104" y="116" width="32" height="84" rx="14"/>
+          <rect class="skin-sh" x="104" y="128" width="32" height="24" rx="12"/>
+          <path d="M24 300 V218 Q24 182 66 172 L98 162 Q120 192 142 162 L174 172 Q216 182 216 218 V300 Z" fill="#FF7A59"/>
+          <path d="M98 162 Q120 192 142 162 Q120 204 98 162 Z" fill="#E5603F"/>
+          <g class="pose pose-idle">
+            <rect x="22" y="188" width="42" height="120" rx="21" fill="#FF9B7D"/><rect x="176" y="188" width="42" height="120" rx="21" fill="#FF9B7D"/>
+          </g>
+          <g class="pose pose-point">
+            <rect x="22" y="188" width="42" height="120" rx="21" fill="#FF9B7D"/>
+            <line class="sleeve" x1="196" y1="198" x2="212" y2="238" stroke-width="40" stroke-linecap="round"/>
+            <g class="fore">
+              <line class="skin-s" x1="212" y1="238" x2="208" y2="168" stroke-width="24" stroke-linecap="round"/>
+              <g transform="rotate(-30 209 172)">
+              <rect class="skin" x="194" y="136" width="30" height="38" rx="13"/>
+              <rect class="skin" x="204" y="104" width="10" height="44" rx="5"/>
+              <ellipse class="skin" cx="192" cy="154" rx="6" ry="9" transform="rotate(-20 192 154)"/>
+              <path d="M200 150 H222 M200 160 H222" stroke="var(--skin-sh)" stroke-width="2" stroke-linecap="round" fill="none"/>
+              </g>
+            </g>
+          </g>
+          <g class="pose pose-shrug">
+            <line class="sleeve" x1="44" y1="198" x2="30" y2="240" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="30" y1="240" x2="18" y2="196" stroke-width="22" stroke-linecap="round"/>
+            <circle class="skin" cx="16" cy="184" r="15"/>
+            <line class="sleeve" x1="196" y1="198" x2="210" y2="240" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="210" y1="240" x2="222" y2="196" stroke-width="22" stroke-linecap="round"/>
+            <circle class="skin" cx="224" cy="184" r="15"/>
+          </g>
+          <g class="pose pose-crossed">
+            <line class="sleeve" x1="58" y1="198" x2="48" y2="244" stroke-width="40" stroke-linecap="round"/>
+            <line class="sleeve" x1="182" y1="198" x2="192" y2="244" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="52" y1="240" x2="158" y2="214" stroke-width="24" stroke-linecap="round"/>
+            <circle class="skin" cx="162" cy="212" r="13"/>
+            <line class="skin-s" x1="188" y1="240" x2="84" y2="216" stroke-width="24" stroke-linecap="round"/>
+            <circle class="skin" cx="80" cy="214" r="13"/>
+          </g>
+          <g class="pose pose-cheer">
+            <line class="sleeve" x1="60" y1="196" x2="32" y2="152" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="32" y1="152" x2="22" y2="102" stroke-width="22" stroke-linecap="round"/>
+            <circle class="skin" cx="20" cy="88" r="15"/>
+            <line class="sleeve" x1="180" y1="196" x2="208" y2="152" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="208" y1="152" x2="218" y2="102" stroke-width="22" stroke-linecap="round"/>
+            <circle class="skin" cx="220" cy="88" r="15"/>
+          </g>
           <g class="head">
-            <circle cx="100" cy="72" r="44" fill="#FFC857"/>
-            <circle class="cheek" cx="68" cy="88" r="7" fill="#FF9F7A"/><circle class="cheek" cx="132" cy="88" r="7" fill="#FF9F7A"/>
-            <g class="eye"><circle cx="84" cy="68" r="10" fill="#F5F8FF"/><g class="pg"><circle class="pupil" cx="84" cy="68" r="5" fill="#0F1B2D"/></g><rect class="lid" x="72" y="57" width="24" height="12" fill="#FFC857"/></g>
-            <g class="eye"><circle cx="116" cy="68" r="10" fill="#F5F8FF"/><g class="pg"><circle class="pupil" cx="116" cy="68" r="5" fill="#0F1B2D"/></g><rect class="lid" x="104" y="57" width="24" height="12" fill="#FFC857"/></g>
-            <line class="brow" id="browL" x1="74" y1="52" x2="94" y2="52"/>
-            <line class="brow" id="browR" x1="106" y1="52" x2="126" y2="52"/>
-            <path class="mouth m-smile" d="M84 92 Q100 108 116 92"/>
-            <path class="mouth m-flat" d="M88 96 L112 96"/>
-            <path class="mouth m-frown" d="M86 100 Q100 90 114 100"/>
-            <path class="mouth m-wavy" d="M84 98 Q92 92 100 98 T116 98"/>
-            <path class="mouth m-bigfrown" d="M82 104 Q100 86 118 104"/>
-            <path class="mouth m-joy" d="M82 90 Q100 118 118 90 Z"/>
+            <ellipse class="skin-sh" cx="72" cy="94" rx="10" ry="15"/><ellipse class="skin-sh" cx="168" cy="94" rx="10" ry="15"/>
+            <ellipse class="skin" cx="73" cy="92" rx="8" ry="13"/><ellipse class="skin" cx="167" cy="92" rx="8" ry="13"/>
+            <path class="skin" d="M120 30 C152 30 170 54 170 86 C170 116 152 144 120 144 C88 144 70 116 70 86 C70 54 88 30 120 30 Z"/>
+            <ellipse class="cheek" cx="90" cy="112" rx="11" ry="7" fill="#FF8A80"/><ellipse class="cheek" cx="150" cy="112" rx="11" ry="7" fill="#FF8A80"/>
+            <g class="eye"><ellipse cx="98" cy="92" rx="12" ry="9" fill="#FFFFFF"/><g clip-path="url(#eyeClipL)"><g class="pg"><circle class="pupil" cx="98" cy="92" r="7" fill="#4A2F1F"/><circle class="pupil" cx="98" cy="92" r="3.4" fill="#120A06"/><circle class="glint" cx="101" cy="89" r="2" fill="#FFFFFF"/></g><rect class="lid" x="84" y="80" width="28" height="13"/></g></g>
+            <g class="eye"><ellipse cx="142" cy="92" rx="12" ry="9" fill="#FFFFFF"/><g clip-path="url(#eyeClipR)"><g class="pg"><circle class="pupil" cx="142" cy="92" r="7" fill="#4A2F1F"/><circle class="pupil" cx="142" cy="92" r="3.4" fill="#120A06"/><circle class="glint" cx="145" cy="89" r="2" fill="#FFFFFF"/></g><rect class="lid" x="128" y="80" width="28" height="13"/></g></g>
+            <path class="brow" id="browL" d="M84 76 Q97 68 111 73"/>
+            <path class="brow" id="browR" d="M129 73 Q143 68 156 76"/>
+            <path d="M115 106 Q120 114 126 106" fill="none" stroke="var(--skin-sh)" stroke-width="3.5" stroke-linecap="round"/>
+            <path class="mouth m-smile" d="M104 122 Q120 136 136 122"/>
+            <path class="mouth m-flat" d="M108 126 L132 126"/>
+            <path class="mouth m-frown" d="M106 130 Q120 120 134 130"/>
+            <path class="mouth m-wavy" d="M104 128 Q112 122 120 128 T136 128"/>
+            <path class="mouth m-bigfrown" d="M102 133 Q120 116 138 133"/>
+            <path class="mouth m-joy" d="M101 120 Q120 150 139 120 Z"/>
+            <path class="teeth" d="M106 122 Q120 130 134 122 L132 127 Q120 134 108 127 Z" fill="#FFFFFF"/>
+            <path class="hs hs-short hairc" d="M68 94 C58 44 88 22 122 22 C158 22 180 46 172 94 C170 74 160 60 146 54 C128 64 100 64 84 56 C74 66 70 78 68 94 Z"/>
+            <path class="hs hs-long hairc" d="M68 98 C58 46 88 22 120 22 C152 22 182 46 172 98 C166 72 148 54 120 48 C92 54 74 72 68 98 Z"/>
+            <g class="hs hs-curly hairc"><circle cx="84" cy="52" r="16"/><circle cx="106" cy="44" r="17"/><circle cx="130" cy="44" r="17"/><circle cx="152" cy="52" r="16"/><circle cx="96" cy="58" r="11"/><circle cx="120" cy="56" r="11"/><circle cx="144" cy="58" r="11"/></g>
           </g>
         </g>
       </svg>
@@ -539,6 +582,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
         <div><span class="row-label">Demo speed</span><p class="row-hint">Snoozes last 8 seconds, so you can try it quickly.</p></div>
         <button class="switch" id="stDemo" type="button" role="switch" aria-checked="true" aria-label="Demo speed"></button>
       </div>
+    </div>
+    <div class="field">
+      <span class="mono">Your buddy</span>
+      <div id="avatarSlot"></div>
+      <div class="chips" id="avSkin" role="radiogroup" aria-label="Skin tone"></div>
+      <div class="chips" id="avStyle" role="radiogroup" aria-label="Hair style"></div>
+      <div class="chips" id="avHair" role="radiogroup" aria-label="Hair colour"></div>
     </div>
     <button class="btn primary" id="stDone" type="button">Done</button>
   </div>
@@ -627,7 +677,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   var DEMO_SNOOZE_MS = 8000, DEMO_SILENCE_MS = 30000;
 
   /* ---------- state ---------- */
-  var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' }, stats: { streak: 0, best: 0, total: 0 } };
+  var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' }, stats: { streak: 0, best: 0, total: 0 }, avatar: { skin: 1, style: 'short', hair: 1 } };
   var st = { mode: 'idle', cur: null, snoozes: 0, lost: 0, snoozeEnd: 0, ringStart: 0, recent: [] };
   var ctx = null, master = null, wake = null, testAt = 0, lastClock = '', worldKey = '', ed = null, toastTimer = null, delTimer = null, retStack = [];
 
@@ -641,7 +691,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   function load() {
     try {
       var o = JSON.parse(localStorage.getItem(KEY));
-      if (o && o.alarms) { store.alarms = o.alarms; if (o.world) store.world = o.world; if (o.stats) store.stats = o.stats; for (var k in (o.settings || {})) store.settings[k] = o.settings[k]; return true; }
+      if (o && o.alarms) { store.alarms = o.alarms; if (o.world) store.world = o.world; if (o.stats) store.stats = o.stats; if (o.avatar) store.avatar = o.avatar; for (var k in (o.settings || {})) store.settings[k] = o.settings[k]; return true; }
     } catch (e) {}
     return false;
   }
@@ -924,6 +974,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   function closeSheet(id) {
     $(id).hidden = true;
     if (id === 'sounds') stopPreview();
+    if (id === 'settings') placeStage();
     var r = retStack.pop();
     if (r && r.focus && document.body.contains(r)) r.focus();
   }
@@ -1046,6 +1097,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   $('openSettings').addEventListener('click', function () {
     setSwitch('st24', store.settings.h24); setSwitch('stDemo', store.settings.demo);
     seg($('stSilence'), [5, 10, 15], store.settings.silence, function (n) { return n + ' min'; }, function (o) { store.settings.silence = o; save(); });
+    $('avatarSlot').appendChild($('stage')); actorSet(''); $('chr').classList.remove('walking'); look('0', 'point');
     openSheet('settings');
   });
   bindSwitch('st24', function (v) { store.settings.h24 = v; save(); lastClock = ''; render(); });
@@ -1091,7 +1143,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   document.addEventListener('pointermove', function (e) {
     var r = $('chr').getBoundingClientRect();
     if (!r.width) return;
-    var dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 200)) * 3.5, dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * .33)) / 200)) * 3;
+    var dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 200)) * 3.5, dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * .35)) / 200)) * 2;
     var g = document.querySelectorAll('#chr .pg');
     for (var i = 0; i < g.length; i++) g[i].setAttribute('transform', 'translate(' + dx.toFixed(1) + ' ' + dy.toFixed(1) + ')');
   });
@@ -1530,6 +1582,35 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
     else if (tm.mode === 'done' && now - tm.doneAt > silenceMs()) stopLoop('timer');
   }
 
+  /* ---------- avatar picker ---------- */
+  var SKINS = [['#F7D9C4', '#E6B99D', 'Light'], ['#EFC3A0', '#DBA27B', 'Fair'], ['#D9A27A', '#BF8560', 'Tan'], ['#B9794F', '#9C603C', 'Brown'], ['#8B5A3C', '#704428', 'Deep'], ['#5E3A26', '#472A1A', 'Dark']];
+  var HAIRS = [['#1E1A1A', 'Black'], ['#5A3A22', 'Brown'], ['#B5541C', 'Ginger'], ['#E2B656', 'Blond'], ['#A9B0BD', 'Silver']];
+  var STYLES = ['short', 'long', 'curly'];
+  function applyAvatar() {
+    var a = store.avatar, c = $('chr'), k = SKINS[a.skin] || SKINS[1], h = HAIRS[a.hair] || HAIRS[1];
+    c.style.setProperty('--skin', k[0]); c.style.setProperty('--skin-sh', k[1]); c.style.setProperty('--hair', h[0]);
+    c.setAttribute('data-hair', STYLES.indexOf(a.style) >= 0 ? a.style : 'short');
+  }
+  function swatches(cont, list, key) {
+    cont.innerHTML = '';
+    list.forEach(function (v, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.style.background = v[0]; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', v[v.length - 1]); b.setAttribute('aria-checked', String(store.avatar[key] === i));
+      b.addEventListener('click', function () {
+        store.avatar[key] = i; save(); applyAvatar();
+        for (var j = 0; j < cont.children.length; j++) cont.children[j].setAttribute('aria-checked', String(j === i));
+      });
+      cont.appendChild(b);
+    });
+  }
+  function initAvatar() {
+    applyAvatar();
+    swatches($('avSkin'), SKINS, 'skin');
+    swatches($('avHair'), HAIRS, 'hair');
+    seg($('avStyle'), STYLES, store.avatar.style, function (v) { return v.charAt(0).toUpperCase() + v.slice(1); }, function (v) { store.avatar.style = v; save(); applyAvatar(); });
+  }
+
   /* ---------- import ---------- */
   function nat() { return window.UnsnoozeNative || null; }
   var IMP_DAYS = [['Once', []], ['Weekdays', [1, 2, 3, 4, 5]], ['Weekends', [0, 6]], ['Every day', [0, 1, 2, 3, 4, 5, 6]]];
@@ -1649,7 +1730,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   /* ---------- start ---------- */
   if (!load()) { seed(); save(); }
   applyLevel(0); setHeat(0); render();
-  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport();
+  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar();
 })();
 </script>
 </body>
