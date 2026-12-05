@@ -430,6 +430,24 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
         <defs>
           <clipPath id="eyeClipL"><ellipse cx="98" cy="92" rx="12" ry="9"/></clipPath>
           <clipPath id="eyeClipR"><ellipse cx="142" cy="92" rx="12" ry="9"/></clipPath>
+          <g id="hOpen">
+            <rect x="-30" y="-44" width="10" height="34" rx="5" transform="rotate(-34 -22 -14)"/>
+            <rect x="-16" y="-36" width="32" height="38" rx="13"/>
+            <rect x="-16" y="-66" width="8.6" height="40" rx="4.3"/>
+            <rect x="-7.6" y="-73" width="8.6" height="46" rx="4.3"/>
+            <rect x="1.4" y="-68" width="8.6" height="42" rx="4.3"/>
+            <rect x="10.4" y="-57" width="7.6" height="32" rx="3.8"/>
+            <path d="M-7.6 -52 V-34 M1.4 -52 V-34 M10.4 -46 V-34" stroke="var(--skin-sh)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+            <path d="M-15 -14 Q-6 -10 2 -16" stroke="var(--skin-sh)" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+          </g>
+          <g id="hPoint">
+            <rect x="-16" y="-36" width="32" height="38" rx="13"/>
+            <rect x="-16" y="-76" width="9.6" height="48" rx="4.8"/>
+            <rect x="-9" y="-47" width="26" height="24" rx="10"/>
+            <path d="M-1 -45 V-30 M7.5 -45 V-30" stroke="var(--skin-sh)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+            <rect x="8" y="-34" width="11" height="28" rx="5.5" transform="rotate(32 13 -18)"/>
+            <path d="M12 -29 Q17 -21 14 -12" stroke="var(--skin-sh)" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+          </g>
         </defs>
         <g class="all">
           <path class="hs hs-long hairc" d="M62 90 C54 40 84 14 120 14 C156 14 186 40 178 90 L192 230 Q120 246 48 230 Z"/>
@@ -446,37 +464,30 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
             <line class="sleeve" x1="196" y1="198" x2="212" y2="238" stroke-width="40" stroke-linecap="round"/>
             <g class="fore">
               <line class="skin-s" x1="212" y1="238" x2="208" y2="168" stroke-width="24" stroke-linecap="round"/>
-              <g transform="rotate(-30 209 172)">
-              <rect class="skin" x="194" y="136" width="30" height="38" rx="13"/>
-              <rect class="skin" x="204" y="104" width="10" height="44" rx="5"/>
-              <ellipse class="skin" cx="192" cy="154" rx="6" ry="9" transform="rotate(-20 192 154)"/>
-              <path d="M200 150 H222 M200 160 H222" stroke="var(--skin-sh)" stroke-width="2" stroke-linecap="round" fill="none"/>
-              </g>
+              <use href="#hPoint" class="skin" transform="translate(208 174) rotate(-10)"/>
             </g>
           </g>
           <g class="pose pose-shrug">
-            <line class="sleeve" x1="44" y1="198" x2="30" y2="240" stroke-width="40" stroke-linecap="round"/>
-            <line class="skin-s" x1="30" y1="240" x2="18" y2="196" stroke-width="22" stroke-linecap="round"/>
-            <circle class="skin" cx="16" cy="184" r="15"/>
-            <line class="sleeve" x1="196" y1="198" x2="210" y2="240" stroke-width="40" stroke-linecap="round"/>
-            <line class="skin-s" x1="210" y1="240" x2="222" y2="196" stroke-width="22" stroke-linecap="round"/>
-            <circle class="skin" cx="224" cy="184" r="15"/>
+            <line class="sleeve" x1="46" y1="198" x2="32" y2="240" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="32" y1="240" x2="36" y2="204" stroke-width="22" stroke-linecap="round"/>
+            <use href="#hOpen" class="skin" transform="translate(36 206) rotate(-8) scale(-.8 .8)"/>
+            <line class="sleeve" x1="194" y1="198" x2="208" y2="240" stroke-width="40" stroke-linecap="round"/>
+            <line class="skin-s" x1="208" y1="240" x2="204" y2="204" stroke-width="22" stroke-linecap="round"/>
+            <use href="#hOpen" class="skin" transform="translate(204 206) rotate(8) scale(.8)"/>
           </g>
           <g class="pose pose-crossed">
+            <line class="skin-s" x1="52" y1="240" x2="178" y2="212" stroke-width="24" stroke-linecap="round"/>
+            <line class="skin-s" x1="188" y1="240" x2="62" y2="214" stroke-width="24" stroke-linecap="round"/>
             <line class="sleeve" x1="58" y1="198" x2="48" y2="244" stroke-width="40" stroke-linecap="round"/>
             <line class="sleeve" x1="182" y1="198" x2="192" y2="244" stroke-width="40" stroke-linecap="round"/>
-            <line class="skin-s" x1="52" y1="240" x2="158" y2="214" stroke-width="24" stroke-linecap="round"/>
-            <circle class="skin" cx="162" cy="212" r="13"/>
-            <line class="skin-s" x1="188" y1="240" x2="84" y2="216" stroke-width="24" stroke-linecap="round"/>
-            <circle class="skin" cx="80" cy="214" r="13"/>
           </g>
           <g class="pose pose-cheer">
             <line class="sleeve" x1="60" y1="196" x2="32" y2="152" stroke-width="40" stroke-linecap="round"/>
             <line class="skin-s" x1="32" y1="152" x2="22" y2="102" stroke-width="22" stroke-linecap="round"/>
-            <circle class="skin" cx="20" cy="88" r="15"/>
+            <use href="#hOpen" class="skin" transform="translate(21 98) rotate(-8) scale(-.85 .85)"/>
             <line class="sleeve" x1="180" y1="196" x2="208" y2="152" stroke-width="40" stroke-linecap="round"/>
             <line class="skin-s" x1="208" y1="152" x2="218" y2="102" stroke-width="22" stroke-linecap="round"/>
-            <circle class="skin" cx="220" cy="88" r="15"/>
+            <use href="#hOpen" class="skin" transform="translate(219 98) rotate(8) scale(.85)"/>
           </g>
           <g class="head">
             <ellipse class="skin-sh" cx="72" cy="94" rx="10" ry="15"/><ellipse class="skin-sh" cx="168" cy="94" rx="10" ry="15"/>
