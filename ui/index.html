@@ -26,6 +26,7 @@ body { margin: 0; font-size: 14px; }
   --on-good: #052E16;
   --danger: #FF6B6B;
   --glow: #FFC857;
+  --stage: clamp(210px, 30vh, 270px);
   --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -170,10 +171,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
 }
 .clock .ap { margin-left: 8px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0; color: var(--muted); }
 /* ---------- the avatar ---------- */
-.stage { position: relative; height: 190px; overflow: hidden; margin-inline: -18px; flex: none; }
+.stage { position: relative; height: var(--stage); overflow: hidden; margin-inline: -18px; flex: none; }
 #done .stage { width: calc(100% + 36px); }
 #avatarSlot .stage { margin-inline: 0; width: 100%; border-radius: 22px; background: var(--surface); }
-.actor { width: 176px; height: 190px; margin: 0 auto; transition: transform 1.5s ease-in-out; }
+.actor { position: relative; width: var(--stage); height: var(--stage); margin: 0 auto; transition: transform 1.5s ease-in-out; }
 .actor.off-left { transform: translateX(-110vw); }
 .actor.off-right { transform: translateX(110vw); }
 .chr { display: block; width: 100%; height: 100%; --skin: #EFC3A0; --skin-sh: #DBA27B; --hair: #5A3A22; }
@@ -222,6 +223,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
 /* walking */
 .chr.walking .all { animation: sway .6s ease-in-out infinite; }
 @keyframes sway { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 25% { transform: rotate(0) translateY(-6px); } 50% { transform: rotate(1.6deg) translateY(0); } 75% { transform: rotate(0) translateY(-6px); } }
+body.b3d .chr, body.b3d .av-pick { display: none; }
 .swatch { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 0 transparent; cursor: pointer; padding: 0; }
 .swatch[aria-checked="true"] { border-color: var(--text); }
 .clock.nudge { animation: nudge 1.2s ease-in-out infinite; }
@@ -597,10 +599,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
     <div class="field">
       <span class="mono">Your buddy</span>
       <div id="avatarSlot"></div>
-      <div class="chips" id="avSkin" role="radiogroup" aria-label="Skin tone"></div>
-      <div class="chips" id="avStyle" role="radiogroup" aria-label="Hair style"></div>
-      <div class="chips" id="avHair" role="radiogroup" aria-label="Hair colour"></div>
+      <div class="chips av-pick" id="avSkin" role="radiogroup" aria-label="Skin tone"></div>
+      <div class="chips av-pick" id="avStyle" role="radiogroup" aria-label="Hair style"></div>
+      <div class="chips av-pick" id="avHair" role="radiogroup" aria-label="Hair colour"></div>
+      <div class="group">
+        <div class="row"><span class="row-label">3D buddy</span><button class="switch" id="stB3d" type="button" role="switch" aria-checked="true" aria-label="3D buddy"></button></div>
+        <div class="row"><div><span class="row-label">Buddy speaks</span><p class="row-hint">Reads each message aloud.</p></div><button class="switch" id="stVoice" type="button" role="switch" aria-checked="false" aria-label="Buddy speaks"></button></div>
+      </div>
     </div>
+    <p class="note">3D buddy: avatar by Ready Player Me (CC BY-NC 4.0), TalkingHead by Mika Suominen (MIT), walk animation from Mixamo.</p>
     <button class="btn primary" id="stDone" type="button">Done</button>
   </div>
 </div>
@@ -661,6 +668,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
 <div id="toast" role="status"></div>
 <div id="flash" aria-hidden="true"></div>
 
+<script type="importmap">{"imports":{"three":"./buddy/three/three.module.js","three/addons/":"./buddy/three/addons/","talkinghead":"./buddy/modules/talkinghead.mjs"}}</script>
+<script type="importmap">{"imports":{"three":"./buddy/three/three.module.js","three/addons/":"./buddy/three/addons/","talkinghead":"./buddy/modules/talkinghead.mjs"}}</script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1107,49 +1116,65 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   function silenceMs() { return store.settings.demo ? DEMO_SILENCE_MS : store.settings.silence * 60000; }
   $('openSettings').addEventListener('click', function () {
     setSwitch('st24', store.settings.h24); setSwitch('stDemo', store.settings.demo);
+    setSwitch('stB3d', buddyOn()); setSwitch('stVoice', !!store.settings.voice);
     seg($('stSilence'), [5, 10, 15], store.settings.silence, function (n) { return n + ' min'; }, function (o) { store.settings.silence = o; save(); });
-    $('avatarSlot').appendChild($('stage')); actorSet(''); $('chr').classList.remove('walking'); look('0', 'point');
+    $('avatarSlot').appendChild($('stage')); actorSet(''); $('chr').classList.remove('walking');
+    if (B3) B3.reset();
+    look('0', 'point'); sizeBuddy();
     openSheet('settings');
   });
   bindSwitch('st24', function (v) { store.settings.h24 = v; save(); lastClock = ''; render(); });
   bindSwitch('stDemo', function (v) { store.settings.demo = v; save(); });
+  bindSwitch('stB3d', function (v) {
+    store.settings.b3d = v; save();
+    if (v) { if (B3) { B3.host.hidden = false; document.body.classList.add('b3d'); sizeBuddy(); } else initBuddy3D(); }
+    else { document.body.classList.remove('b3d'); if (B3) B3.host.hidden = true; }
+    syncBuddyRun();
+  });
+  bindSwitch('stVoice', function (v) { store.settings.voice = v; save(); if (!v && 'speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} } });
   $('stClose').addEventListener('click', function () { closeSheet('settings'); });
   $('stDone').addEventListener('click', function () { closeSheet('settings'); });
 
   /* ---------- face, glow, drama ---------- */
   /* ---------- the character ---------- */
   var LEVELS = [['0', 'point'], ['1', 'shrug'], ['2', 'point'], ['3', 'crossed'], ['4', 'crossed'], ['5', 'crossed']];
-  var actorT = 0;
+  var actorT = 0, B3 = null, b3Loading = false, curLook = ['0', 'point'];
   function look(mood, pose) {
+    curLook = [mood, pose];
+    if (B3) B3.look(mood, pose);
     var c = $('chr'); c.setAttribute('data-mood', mood); c.setAttribute('data-pose', pose);
     $('clock').classList.toggle('nudge', pose === 'point' && st.mode === 'ringing');
   }
   function applyLevel(n) { var l = LEVELS[Math.min(5, n)]; look(l[0], l[1]); }
-  function placeStage() { var a = $('active'); if ($('stage').parentNode !== a) a.insertBefore($('stage'), $('msg')); }
+  function placeStage() { var a = $('active'); if ($('stage').parentNode !== a) a.insertBefore($('stage'), $('msg')); sizeBuddy(); }
+  function sizeBuddy() { if (B3) requestAnimationFrame(function () { B3.resize(); }); }
   function actorSet(cls) {
     var a = $('actor'); a.style.transition = 'none'; a.className = 'actor' + (cls ? ' ' + cls : ''); void a.offsetWidth; a.style.transition = '';
   }
   function actorEnter(n) {
     clearTimeout(actorT);
     var c = $('chr');
-    actorSet('off-left'); c.classList.add('walking'); look(LEVELS[Math.min(5, n)][0], 'idle');
+    var lv = LEVELS[Math.min(5, n)];
+    actorSet('off-left'); c.classList.add('walking'); look(lv[0], 'idle');
+    if (B3) B3.walkIn(lv[0], lv[1]);
     $('actor').className = 'actor';
-    actorT = setTimeout(function () { c.classList.remove('walking'); applyLevel(n); }, 1500);
+    actorT = setTimeout(function () { c.classList.remove('walking'); if (B3) B3.arrive(); applyLevel(n); }, 1500);
   }
   function actorReact(n) {
     clearTimeout(actorT);
     applyLevel(n);
     actorT = setTimeout(function () {
-      var c = $('chr'); look(LEVELS[Math.min(5, n)][0], 'idle'); c.classList.add('walking'); $('actor').className = 'actor off-right';
+      var c = $('chr'); look(LEVELS[Math.min(5, n)][0], 'idle'); c.classList.add('walking'); if (B3) B3.leave('right'); $('actor').className = 'actor off-right';
     }, 1700);
   }
   function actorDone(good) {
     clearTimeout(actorT);
     var d = $('done'); if ($('stage').parentNode !== d) d.insertBefore($('stage'), $('doneMsg'));
     var c = $('chr'); c.classList.remove('walking'); actorSet('');
+    if (B3) { B3.reset(); sizeBuddy(); }
     $('clock').classList.remove('nudge');
     look(good ? 'joy' : 'sad', good ? 'cheer' : 'idle');
-    if (!good) actorT = setTimeout(function () { c.classList.add('walking'); $('actor').className = 'actor off-left'; }, 1600);
+    if (!good) actorT = setTimeout(function () { c.classList.add('walking'); if (B3) B3.leave('left'); $('actor').className = 'actor off-left'; }, 1600);
   }
   document.addEventListener('pointermove', function (e) {
     var r = $('chr').getBoundingClientRect();
@@ -1172,7 +1197,31 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
     var m = $('msg');
     m.textContent = text;
     m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap');
+    sayIt(text);
   }
+  /* ---------- 3D buddy: talking, voice, loading ---------- */
+  function sayIt(text) {
+    if (B3 && st.mode !== 'idle') B3.talk(text);
+    if (!store.settings.voice || !('speechSynthesis' in window) || st.mode === 'idle') return;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = 1; u.pitch = 1.05; speechSynthesis.speak(u); } catch (e) {}
+  }
+  function buddyOn() { return store.settings.b3d !== false; }
+  function syncBuddyRun() {
+    if (!B3) return;
+    B3.run(buddyOn() && !document.hidden && (!$('active').hidden || !$('done').hidden || !$('settings').hidden));
+  }
+  function initBuddy3D() {
+    if (B3 || b3Loading || !buddyOn()) return;
+    b3Loading = true;
+    try {
+      import('./buddy/buddy3d.mjs').then(function (m) { return m.start(); }).then(function (api) {
+        B3 = api; $('actor').appendChild(api.host); document.body.classList.add('b3d');
+        api.resize(); api.look(curLook[0], curLook[1]); syncBuddyRun();
+      }).catch(function (e) { b3Loading = false; try { console.warn('3D buddy unavailable, using the drawn one', e); } catch (x) {} });
+    } catch (e) { b3Loading = false; }
+  }
+  setInterval(syncBuddyRun, 400);
+  document.addEventListener('visibilitychange', syncBuddyRun);
   function slam() {
     var a = $('active'), f = $('flash');
     a.classList.remove('slam'); void a.offsetWidth; a.classList.add('slam');
@@ -1741,7 +1790,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
   /* ---------- start ---------- */
   if (!load()) { seed(); save(); }
   applyLevel(0); setHeat(0); render();
-  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar();
+  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar(); initBuddy3D();
 })();
 </script>
 </body>
