@@ -13,7 +13,32 @@ export async function start() {
   img.style.cssText = 'height:100%;width:auto;display:block;user-select:none;-webkit-user-drag:none;';
   body.appendChild(img); host.appendChild(body);
 
-  const imgs = {};
+  const imgs = {}, W = [];
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'height:100%;position:relative;display:none;transform-origin:50% 100%;';
+  for (let n = 1; n <= 4; n++) {
+    const w = new Image(); w.src = base + 'walk' + n + '.webp'; w.draggable = false;
+    w.style.cssText = 'height:100%;width:auto;display:block;' + (n > 1 ? 'position:absolute;left:0;top:0;' : '') + 'visibility:' + (n > 1 ? 'hidden' : 'visible');
+    wrap.appendChild(w); W.push(w);
+  }
+  body.appendChild(wrap);
+  let raf = 0, faceLeft = false;
+  const STEP = 170;  /* ms per frame: one full stride in 680 ms */
+  const startWalk = () => {
+    cancelAnimationFrame(raf); stop(); img.style.display = 'none'; wrap.style.display = 'block';
+    wrap.style.transform = faceLeft ? 'scaleX(-1)' : '';
+    const t0 = performance.now(); let last = -1;
+    const tick = now => {
+      const t = now - t0, f = Math.floor(t / STEP) % 4;
+      if (f !== last) { W.forEach((w, i) => { w.style.visibility = i === f ? 'visible' : 'hidden'; }); last = f; }
+      const ph = (t / STEP) % 4;                       /* 0..4 */
+      const bob = Math.abs(Math.sin((ph + .25) * Math.PI / 2));  /* two bounces per cycle */
+      body.style.transform = 'translateY(' + (-bob * 1.6) + '%) rotate(' + (Math.sin(ph * Math.PI / 2) * .6) + 'deg)';
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  };
+  const stopWalk = () => { cancelAnimationFrame(raf); wrap.style.display = 'none'; img.style.display = 'block'; body.style.transform = ''; };
   await Promise.all(Object.keys(POSES).map(k => new Promise((ok, no) => {
     const i = new Image(); i.onload = () => { imgs[k] = i; ok(); }; i.onerror = no; i.src = base + k + '.webp';
   })));
@@ -22,13 +47,10 @@ export async function start() {
   const show = k => { if (k !== cur) { cur = k; img.src = imgs[k].src; } };
   const stop = () => { if (anim) { anim.cancel(); anim = null; } };
   const play = (frames, opts) => { stop(); try { anim = body.animate(frames, opts); } catch (e) {} };
-  const walk = () => play([
-    { transform: 'translateY(0) rotate(-1.6deg)' }, { transform: 'translateY(-3.5%) rotate(0deg)' },
-    { transform: 'translateY(0) rotate(1.6deg)' }, { transform: 'translateY(-3.5%) rotate(0deg)' },
-    { transform: 'translateY(0) rotate(-1.6deg)' }], { duration: 640, iterations: Infinity });
-  const idle = lvl => play([
+  const walk = () => startWalk();
+  const idle = lvl => { stopWalk(); return play([
     { transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-.8%) scale(1.006)' }, { transform: 'translateY(0) scale(1)' }],
-    { duration: lvl === 'angry' ? 380 : 2600, iterations: Infinity, easing: 'ease-in-out' });
+    { duration: lvl === 'angry' ? 380 : 2600, iterations: Infinity, easing: 'ease-in-out' }); };
 
   let pending = ['0', 'point'], walking = false;
   const kind = (m, p) => (m === '1' && p === 'shrug') ? 'bored' : (MOOD[m] || 'point');
@@ -37,12 +59,12 @@ export async function start() {
   const api = {
     host,
     resize() {},
-    run(on) { running = on; if (anim) { on ? anim.play() : anim.pause(); } },
+    run(on) { running = on; if (!on) cancelAnimationFrame(raf); else if (walking) startWalk(); if (anim) { on ? anim.play() : anim.pause(); } },
     look(mood, pose) { pending = [mood, pose]; if (walking) return; const k = kind(mood, pose); show(k); idle(k); },
-    reset() { walking = false; clearTimeout(talkT); stop(); const k = kind(pending[0], pending[1]); show(k); idle(k); },
-    walkIn(mood, pose) { pending = [mood || pending[0], pose || pending[1]]; walking = true; show(kind(pending[0], pending[1]) === 'angry' ? 'angry' : kind(pending[0], pending[1])); walk(); },
+    reset() { walking = false; clearTimeout(talkT); stopWalk(); stop(); const k = kind(pending[0], pending[1]); show(k); idle(k); },
+    walkIn(mood, pose) { pending = [mood || pending[0], pose || pending[1]]; walking = true; faceLeft = false; walk(); },
     arrive() { walking = false; const k = kind(pending[0], pending[1]); show(k); idle(k); },
-    leave() { walking = true; walk(); },
+    leave(side) { walking = true; faceLeft = side === 'left'; walk(); },
     talk(text, ms) {
       clearTimeout(talkT); if (walking) return;
       const k = cur, t0 = performance.now(); ms = ms || Math.min(4500, 700 + String(text || '').length * 55);
