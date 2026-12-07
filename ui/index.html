@@ -607,7 +607,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
         <div class="row"><div><span class="row-label">Buddy speaks</span><p class="row-hint">Reads each message aloud.</p></div><button class="switch" id="stVoice" type="button" role="switch" aria-checked="false" aria-label="Buddy speaks"></button></div>
       </div>
     </div>
-    <p class="note">3D buddy: avatar by Ready Player Me (CC BY-NC 4.0), TalkingHead by Mika Suominen (MIT), walk animation from Mixamo.</p>
+    <p class="note">Buddy artwork: your Sir Peter character.</p>
     <button class="btn primary" id="stDone" type="button">Done</button>
   </div>
 </div>
@@ -668,8 +668,6 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
 <div id="toast" role="status"></div>
 <div id="flash" aria-hidden="true"></div>
 
-<script type="importmap">{"imports":{"three":"./buddy/three/three.module.js","three/addons/":"./buddy/three/addons/","talkinghead":"./buddy/modules/talkinghead.mjs"}}</script>
-<script type="importmap">{"imports":{"three":"./buddy/three/three.module.js","three/addons/":"./buddy/three/addons/","talkinghead":"./buddy/modules/talkinghead.mjs"}}</script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1214,7 +1212,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     if (B3 || b3Loading || !buddyOn()) return;
     b3Loading = true;
     try {
-      import('./buddy/buddy3d.mjs').then(function (m) { return m.start(); }).then(function (api) {
+      import('./buddy2/buddy2d.mjs').then(function (m) { return m.start(); }).then(function (api) {
         B3 = api; $('actor').appendChild(api.host); document.body.classList.add('b3d');
         api.resize(); api.look(curLook[0], curLook[1]); syncBuddyRun();
       }).catch(function (e) { b3Loading = false; try { console.warn('3D buddy unavailable, using the drawn one', e); } catch (x) {} });
