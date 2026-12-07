@@ -1136,7 +1136,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   /* ---------- face, glow, drama ---------- */
   /* ---------- the character ---------- */
   var LEVELS = [['0', 'point'], ['1', 'shrug'], ['2', 'point'], ['3', 'crossed'], ['4', 'crossed'], ['5', 'crossed']];
-  var actorT = 0, B3 = null, b3Loading = false, curLook = ['0', 'point'];
+  var actorT = 0, pesterT = 0, B3 = null, b3Loading = false, curLook = ['0', 'point'];
   function look(mood, pose) {
     curLook = [mood, pose];
     if (B3) B3.look(mood, pose);
@@ -1150,7 +1150,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     var a = $('actor'); a.style.transition = 'none'; a.className = 'actor' + (cls ? ' ' + cls : ''); void a.offsetWidth; a.style.transition = '';
   }
   function actorEnter(n) {
-    clearTimeout(actorT);
+    clearTimeout(actorT); clearTimeout(pesterT);
     var c = $('chr');
     var lv = LEVELS[Math.min(5, n)];
     actorSet('off-left'); c.classList.add('walking'); look(lv[0], 'idle');
@@ -1159,14 +1159,41 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     actorT = setTimeout(function () { c.classList.remove('walking'); if (B3) B3.arrive(); applyLevel(n); }, 1500);
   }
   function actorReact(n) {
-    clearTimeout(actorT);
+    clearTimeout(actorT); clearTimeout(pesterT);
     applyLevel(n);
     actorT = setTimeout(function () {
       var c = $('chr'); look(LEVELS[Math.min(5, n)][0], 'idle'); c.classList.add('walking'); if (B3) B3.leave('right'); $('actor').className = 'actor off-right';
+      pester();
     }, 1700);
   }
+  /* clingy: he can't stay away. Every so often he wanders back in, needy, then leaves again. */
+  var CLINGY = ["Wait. Don't go back to sleep.", "Are you still there?", "Hey. Hey. Up yet?", "I'll just stand here. Waiting.", "Please? Just one stretch?", "I missed you already.", "You're not really sleeping, are you?", "Psst. I'm still here.", "Five minutes is a long time without you."];
+  var lastClingy = -1;
+  function pester() {
+    clearTimeout(pesterT);
+    var gap = store.settings.demo ? 2500 : 20000;
+    if (st.mode !== 'snoozed' || st.snoozeEnd - Date.now() < gap + 2500) return;
+    pesterT = setTimeout(function () {
+      if (st.mode !== 'snoozed') return;
+      var c = $('chr'), n = st.snoozes, i;
+      do { i = Math.floor(Math.random() * CLINGY.length); } while (i === lastClingy); lastClingy = i;
+      actorSet('off-left'); c.classList.add('walking'); look('2', 'idle');
+      if (B3) B3.walkIn('2', 'point');
+      $('actor').className = 'actor';
+      setMsg(CLINGY[i]);
+      actorT = setTimeout(function () {
+        if (st.mode !== 'snoozed') return;
+        c.classList.remove('walking'); if (B3) B3.arrive(); look('2', 'shrug');
+        actorT = setTimeout(function () {
+          if (st.mode !== 'snoozed') return;
+          look('2', 'idle'); c.classList.add('walking'); if (B3) B3.leave('right'); $('actor').className = 'actor off-right';
+          pester();
+        }, store.settings.demo ? 1600 : 4000);
+      }, 1500);
+    }, gap);
+  }
   function actorDone(good) {
-    clearTimeout(actorT);
+    clearTimeout(actorT); clearTimeout(pesterT);
     var d = $('done'); if ($('stage').parentNode !== d) d.insertBefore($('stage'), $('doneMsg'));
     var c = $('chr'); c.classList.remove('walking'); actorSet('');
     if (B3) { B3.reset(); sizeBuddy(); }
