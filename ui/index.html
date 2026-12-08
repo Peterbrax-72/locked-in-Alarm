@@ -99,6 +99,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); touch-action: pa
 .big-time::-webkit-calendar-picker-indicator { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 
+/* ---------- home buddy ---------- */
+.home-stage { position: relative; height: 150px; margin-top: -6px; overflow: hidden; }
+.home-actor { position: absolute; left: 0; bottom: 0; height: 100%; width: 84px; cursor: pointer; transition: transform 1s linear; will-change: transform; }
+.home-stage::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .25s; z-index: 1; }
+.home-stage.ledge::before { opacity: 1; }
+.next-main.touched { animation: nudge 0.45s ease-in-out 3; }
+
 /* ---------- alarm list ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .top h1 { font-size: 1.9rem; }
@@ -361,6 +368,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
       <span class="pill" id="streak" hidden></span>
       <button class="link" id="skip" type="button" hidden>Skip once</button>
     </div>
+    <div class="home-stage" id="homeStage" hidden><div class="home-actor" id="homeActor"></div></div>
     <ul class="alarms" id="alarms"></ul>
     <button id="test" class="btn ghost" type="button">Try a test alarm</button>
   </section>
@@ -1127,6 +1135,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     store.settings.b3d = v; save();
     if (v) { if (B3) { B3.host.hidden = false; document.body.classList.add('b3d'); sizeBuddy(); } else initBuddy3D(); }
     else { document.body.classList.remove('b3d'); if (B3) B3.host.hidden = true; }
+    $('homeStage').hidden = !v || !H.api; if (v) initHome();
     syncBuddyRun();
   });
   bindSwitch('stVoice', function (v) { store.settings.voice = v; save(); if (!v && 'speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} } });
@@ -1244,6 +1253,61 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
         api.resize(); api.look(curLook[0], curLook[1]); syncBuddyRun();
       }).catch(function (e) { b3Loading = false; try { console.warn('3D buddy unavailable, using the drawn one', e); } catch (x) {} });
     } catch (e) { b3Loading = false; }
+  }
+  /* ---------- home buddy: waits for you, looks around, touches the time ---------- */
+  var H = { api: null, t: 0, x: 0, loading: false };
+  function homeW() { return Math.max(0, $('homeStage').clientWidth - 84); }
+  function homeMove(x, done) {
+    var a = $('homeActor'), dist = Math.abs(x - H.x), ms = Math.max(400, dist / 75 * 1000);
+    H.api.stroll(x < H.x); a.style.transition = 'transform ' + ms + 'ms linear'; a.style.transform = 'translateX(' + x + 'px)';
+    H.x = x; H.t = setTimeout(done, ms + 60);
+  }
+  function homeStunt(done) {
+    var api = H.api, st0 = $('homeStage'), step = 0, seq, T;
+    var a = $('homeActor'); a.style.transition = 'none';
+    api.stand('happy'); api.hop();
+    H.t = setTimeout(function () {
+      st0.classList.add('ledge');
+      seq = [['hang', 0, 900], ['swingR', 9, 480], ['swingL', 9, 480], ['swingR', 9, 480], ['swingL', 9, 480], ['hang', 0, 500], ['pullup', 0, 700], ['hang', 0, 500], ['pullup', 0, 700], ['hang', 0, 400],
+        ['onehand', 4, 1700], ['hang', 0, 600]];
+      (function go() {
+        if (step >= seq.length || $('list').hidden) { st0.classList.remove('ledge'); api.stand('happy'); done(1200); return; }
+        var q = seq[step++]; api.hangOn(q[0]); if (q[1]) api.swing(q[1], q[2] * 2); else api.still();
+        H.t = setTimeout(go, q[2]);
+      })();
+    }, 900);
+  }
+  function homeStep() {
+    clearTimeout(H.t);
+    var api = H.api, W = homeW();
+    if (!api || $('list').hidden || document.hidden || !buddyOn()) { H.t = setTimeout(homeStep, 1200); return; }
+    var r = Math.random(), next = function (ms) { H.t = setTimeout(homeStep, ms); };
+    if (r < .22) {                                   /* glance around */
+      api.stand('happy'); api.face(false);
+      H.t = setTimeout(function () { api.face(true); H.t = setTimeout(function () { api.face(false); next(900); }, 1300); }, 1300);
+    } else if (r < .40) {                            /* check the watch */
+      api.stand('bored'); api.face(Math.random() < .5); next(2200);
+    } else if (r < .62) {                            /* touch the time */
+      homeMove(Math.min(W, 6), function () {
+        api.stand('point'); api.face(false); api.jab(3);
+        var n = $('nextMain'); n.classList.remove('touched'); void n.offsetWidth; n.classList.add('touched');
+        next(1800);
+      });
+    } else if (r < .80) {                            /* stunt: hang from the ledge */
+      homeMove(Math.round(Math.random() * W), function () { homeStunt(next); });
+    } else {                                         /* wander */
+      homeMove(Math.round(Math.random() * W), function () { api.stand('happy'); api.face(Math.random() < .5); next(1400 + Math.random() * 1600); });
+    }
+  }
+  function initHome() {
+    if (H.api || H.loading || !buddyOn()) return;
+    H.loading = true;
+    import('./buddy2/buddy2d.mjs').then(function (m) { return m.start(); }).then(function (api) {
+      H.api = api; $('homeActor').appendChild(api.host); $('homeStage').hidden = false;
+      api.stand('happy');
+      $('homeActor').addEventListener('click', function () { clearTimeout(H.t); api.hop(); H.t = setTimeout(homeStep, 1100); });
+      homeStep();
+    }).catch(function () { H.loading = false; });
   }
   setInterval(syncBuddyRun, 400);
   document.addEventListener('visibilitychange', syncBuddyRun);
@@ -1815,7 +1879,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   /* ---------- start ---------- */
   if (!load()) { seed(); save(); }
   applyLevel(0); setHeat(0); render();
-  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar(); initBuddy3D();
+  initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar(); initBuddy3D(); initHome();
 })();
 </script>
 </body>

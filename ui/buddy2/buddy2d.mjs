@@ -1,5 +1,5 @@
 /* Photo-style cartoon buddy: one pose image per mood, animated with bob, sway and slides. */
-const POSES = { happy: 'happy', point: 'point', bored: 'bored', sad: 'sad', annoyed: 'annoyed', angry: 'angry' };
+const POSES = { happy: 'happy', point: 'point', bored: 'bored', sad: 'sad', annoyed: 'annoyed', angry: 'angry', hang: 'hang', swingL: 'swingL', swingR: 'swingR', pullup: 'pullup', onehand: 'onehand' };
 const MOOD = { '0': 'point', '1': 'bored', '2': 'sad', '3': 'annoyed', '4': 'angry', '5': 'angry', joy: 'happy', sad: 'sad' };
 
 export async function start() {
@@ -73,6 +73,16 @@ export async function start() {
       talkT = setTimeout(() => { if (!walking) idle(k); }, ms);
     },
     hush() { clearTimeout(talkT); },
+    /* home-screen helpers */
+    face(left) { faceLeft = !!left; img.style.transform = faceLeft ? 'scaleX(-1)' : ''; if (walking) wrap.style.transform = faceLeft ? 'scaleX(-1)' : ''; },
+    stand(kind) { walking = false; stopWalk(); body.style.transformOrigin = '50% 100%'; img.style.transform = faceLeft ? 'scaleX(-1)' : ''; show(kind); idle(kind); },
+    /* hanging from a ledge at the top of the stage; pivots from the hands */
+    hangOn(kind) { walking = false; stopWalk(); stop(); body.style.transformOrigin = '50% 0'; img.style.transform = ''; show(kind); },
+    swing(deg, ms) { stop(); body.style.transformOrigin = '50% 0'; play([{ transform: 'rotate(' + (-deg) + 'deg)' }, { transform: 'rotate(' + deg + 'deg)' }], { duration: ms || 600, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); },
+    still() { stop(); body.style.transform = ''; },
+    stroll(left) { api.face(left); walking = true; startWalk(); },
+    jab(times) { stopWalk(); play([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-4%) scale(1.04)' }, { transform: 'translateY(0) scale(1)' }], { duration: 380, iterations: times || 3, easing: 'ease-in-out' }); },
+    hop() { stopWalk(); play([{ transform: 'translateY(0)' }, { transform: 'translateY(-9%)' }, { transform: 'translateY(0)' }], { duration: 420, iterations: 2, easing: 'ease-out' }); },
     head: null
   };
   return api;
