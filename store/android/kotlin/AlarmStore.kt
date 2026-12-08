@@ -49,6 +49,7 @@ object AlarmStore {
             putExtra("ring_sound", o.optString("sound", "Beacon"))
             putExtra("ring_vol", o.optInt("vol", 80))
             putExtra("ring_vib", o.optBoolean("vib", true))
+            putExtra("ring_fade", o.optInt("fade", 30))
         }
 
     /** Schedules the earliest stored ring time that is later than [after]. */

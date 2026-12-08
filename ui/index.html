@@ -600,6 +600,10 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
       <div class="row"><span class="row-label">24-hour clock</span><button class="switch" id="st24" type="button" role="switch" aria-checked="false" aria-label="24-hour clock"></button></div>
       <div class="row stack"><span class="mono" id="silLbl">Silence alarm after</span><div class="chips" id="stSilence" role="radiogroup" aria-labelledby="silLbl"></div></div>
       <div class="row">
+        <div><span class="row-label">Gentle wake-up</span><p class="row-hint">The alarm starts quiet and fades in over 30 seconds.</p></div>
+        <button class="switch" id="stFade" type="button" role="switch" aria-checked="true" aria-label="Gentle wake-up"></button>
+      </div>
+      <div class="row">
         <div><span class="row-label">Demo speed</span><p class="row-hint">Snoozes last 8 seconds, so you can try it quickly.</p></div>
         <button class="switch" id="stDemo" type="button" role="switch" aria-checked="true" aria-label="Demo speed"></button>
       </div>
@@ -676,6 +680,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
 <div id="toast" role="status"></div>
 <div id="flash" aria-hidden="true"></div>
 
+<script src="sounds.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -705,11 +710,11 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   /* ---------- state ---------- */
   var store = { alarms: [], world: ['Europe/London', 'America/New_York', 'Asia/Tokyo'], settings: { h24: false, silence: 10, demo: false, timerSound: 'Chimes' }, stats: { streak: 0, best: 0, total: 0 }, avatar: { skin: 1, style: 'short', hair: 1 } };
   var st = { mode: 'idle', cur: null, snoozes: 0, lost: 0, snoozeEnd: 0, ringStart: 0, recent: [] };
-  var ctx = null, master = null, wake = null, testAt = 0, lastClock = '', worldKey = '', ed = null, toastTimer = null, delTimer = null, retStack = [];
+  var ctx = null, master = null, eng = null, wake = null, testAt = 0, lastClock = '', worldKey = '', ed = null, toastTimer = null, delTimer = null, retStack = [];
 
   function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function makeAlarm(over) {
-    var a = { id: uid(), time: '07:00', label: '', days: [], on: true, sound: 'Beacon', vol: 80, vib: true,
+    var a = { id: uid(), time: '07:00', label: '', days: [], on: true, sound: 'Sunrise', vol: 80, vib: true,
       snooze: { on: true, every: 5, max: 5, shrink: true }, armedAt: 0, lastFired: 0, skipTs: 0 };
     for (var k in over) a[k] = over[k];
     return a;
@@ -805,7 +810,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   /* ---------- sound ---------- */
   function ensureAudio() {
     try {
-      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.connect(ctx.destination); }
+      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); var comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination); eng = null; }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (e) { ctx = null; }
   }
@@ -820,21 +825,31 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     o.connect(g); g.connect(master);
     o.start(t); o.stop(t + dur + 0.05);
   }
-  var SND = {
-    Beacon: { cycle: 1100, play: function () { tone(880, 0, .16, 'square', .08); tone(880, .22, .16, 'square', .08); tone(880, .44, .16, 'square', .08); } },
-    Chimes: { cycle: 1800, play: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * .2, .7, 'sine', .16); }); } },
-    Siren: { cycle: 1200, play: function () { tone(620, 0, .55, 'sawtooth', .06, 1000); tone(1000, .55, .55, 'sawtooth', .06, 620); } },
-    Pulse: { cycle: 760, play: function () { tone(220, 0, .14, 'square', .12); tone(220, .24, .14, 'square', .12); } },
-    Digital: { cycle: 900, play: function () { [0, .14, .28, .42].forEach(function (t) { tone(1320, t, .08, 'triangle', .1); }); } },
-    Marimba: { cycle: 1500, play: function () { [392, 523, 659, 523].forEach(function (f, i) { tone(f, i * .22, .5, 'triangle', .18); }); } },
-    Rise: { cycle: 1600, play: function () { tone(300, 0, 1.2, 'sine', .14, 900); tone(450, 0, 1.2, 'sine', .08, 1350); } },
-    Silent: { cycle: 1100, play: function () {} }
-  };
-  function playSound(name, vol) {
+  function engine() {
     ensureAudio();
-    if (!ctx) return;
-    master.gain.value = Math.max(0.05, vol / 100);
-    (SND[name] || SND.Beacon).play();
+    if (!ctx) return null;
+    if (!eng && window.UnsnoozeSounds) eng = UnsnoozeSounds.build(ctx, master);
+    return eng;
+  }
+  /* master level; with fade > 0 it starts quiet and rises to full over that many seconds */
+  function level(vol, fade) {
+    if (!ctx || !master) return;
+    var g = master.gain, t = ctx.currentTime, v = Math.max(0.05, vol / 100);
+    g.cancelScheduledValues(t);
+    if (fade > 0) { g.setValueAtTime(Math.max(0.02, v * .12), t); g.linearRampToValueAtTime(v, t + fade); } else g.setValueAtTime(v, t);
+  }
+  function playSound(name, vol, keep) {
+    var e = engine();
+    if (!e) return;
+    if (!keep) level(vol, 0);
+    var s = e[name] || e.Beacon;
+    s.play(ctx.currentTime + .03);
+  }
+  function soundCycle(name) { return (window.UnsnoozeSounds && UnsnoozeSounds.cycle[name]) || 1500; }
+  function fadeSecs() {
+    if (store.settings.fade === false) return 0;
+    var base = (st && st.snoozes > 0) ? 8 : 30;
+    return store.settings.demo ? Math.min(base, 6) : base;
   }
   function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
   /* custom sounds live in IndexedDB; decoded buffers are cached for the session */
@@ -885,16 +900,16 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     loadBuf(v.slice(5)).then(function (buf) {
       if (!buf) { toast("Can't play that file"); return; }
       stopPreview();
-      master.gain.value = Math.max(0.05, vol / 100);
+      level(vol, 0);
       var src = ctx.createBufferSource();
       src.buffer = buf; src.connect(master); src.start();
       prevSrc = src; prevTimer = setTimeout(stopPreview, 5000);
     });
   }
   function builtinLoop(L, name, vol, vib) {
-    var s = SND[name] || SND.Beacon;
-    function burst() { playSound(name, vol); if (vib) vibrate([250, 120, 250]); }
-    burst(); L.iv = setInterval(burst, s.cycle);
+    level(vol, fadeSecs());
+    function burst() { playSound(name, vol, true); if (vib) vibrate([250, 120, 250]); }
+    burst(); L.iv = setInterval(burst, soundCycle(name));
   }
   function startLoop(slot, sound, vol, vib) {
     stopLoop(slot);
@@ -903,7 +918,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     loadBuf(sound.slice(5)).then(function (buf) {
       if (L.dead) return;
       if (!buf) { builtinLoop(L, 'Beacon', vol, vib); return; }
-      master.gain.value = Math.max(0.05, vol / 100);
+      level(vol, fadeSecs());
       var src = ctx.createBufferSource();
       src.buffer = buf; src.loop = true; src.connect(master); src.start();
       L.src = src;
@@ -919,8 +934,8 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   }
   function startBeeping(a) { startLoop('alarm', a.sound, a.vol, a.vib); }
   function stopBeeping() { stopLoop('alarm'); }
-  function womp() { ensureAudio(); if (master) master.gain.value = .8; tone(330, 0, .3, 'sine', .18, 300); tone(262, .32, .6, 'sine', .18, 196); }
-  function chime() { ensureAudio(); if (master) master.gain.value = .8; tone(523, 0, .25, 'sine', .15); tone(784, .2, .5, 'sine', .15); }
+  function womp() { ensureAudio(); level(80, 0); tone(330, 0, .3, 'sine', .18, 300); tone(262, .32, .6, 'sine', .18, 196); }
+  function chime() { ensureAudio(); level(80, 0); tone(523, 0, .25, 'sine', .15); tone(784, .2, .5, 'sine', .15); }
   function keepAwake() {
     try {
       if (navigator.wakeLock && !wake && document.visibilityState === 'visible') {
@@ -1121,7 +1136,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   /* ---------- settings ---------- */
   function silenceMs() { return store.settings.demo ? DEMO_SILENCE_MS : store.settings.silence * 60000; }
   $('openSettings').addEventListener('click', function () {
-    setSwitch('st24', store.settings.h24); setSwitch('stDemo', store.settings.demo);
+    setSwitch('st24', store.settings.h24); setSwitch('stFade', store.settings.fade !== false); setSwitch('stDemo', store.settings.demo);
     setSwitch('stB3d', buddyOn()); setSwitch('stVoice', !!store.settings.voice);
     seg($('stSilence'), [5, 10, 15], store.settings.silence, function (n) { return n + ' min'; }, function (o) { store.settings.silence = o; save(); });
     $('avatarSlot').appendChild($('stage')); actorSet(''); $('chr').classList.remove('walking');
@@ -1130,6 +1145,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     openSheet('settings');
   });
   bindSwitch('st24', function (v) { store.settings.h24 = v; save(); lastClock = ''; render(); });
+  bindSwitch('stFade', function (v) { store.settings.fade = v; save(); try { lastSync = ''; nativeSync(); } catch (e) {} });
   bindSwitch('stDemo', function (v) { store.settings.demo = v; save(); });
   bindSwitch('stB3d', function (v) {
     store.settings.b3d = v; save();
@@ -1467,8 +1483,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   }
 
   /* ---------- sound picker ---------- */
-  var BUILTIN = [['Beacon', 'Sharp triple beep'], ['Chimes', 'Soft rising notes'], ['Siren', 'Loud sweeping tone'], ['Pulse', 'Low, steady thump'],
-    ['Digital', 'Quick bright beeps'], ['Marimba', 'Warm, mellow tune'], ['Rise', 'Slow climbing tone'], ['Silent', 'Vibration only']];
+  var BUILTIN = UnsnoozeSounds.names.map(function (n) { return [n, UnsnoozeSounds.info[n]]; });
   var pk = null;
   function soundLabel(v) {
     if (!isFile(v)) return v;

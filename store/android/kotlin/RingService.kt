@@ -44,6 +44,8 @@ class RingService : Service() {
         val sound = extras?.getString("ring_sound") ?: "Beacon"
         val vol = extras?.getInt("ring_vol", 80) ?: 80
         val vib = extras?.getBoolean("ring_vib", true) ?: true
+        val snoozes = extras?.getInt("ring_snoozes", 0) ?: 0
+        val fadeSecs = (extras?.getInt("ring_fade", 30) ?: 30).let { if (snoozes > 0) minOf(it, 8) else it }
 
         val notification = buildNotification(label, extras)
         if (Build.VERSION.SDK_INT >= 29) {
@@ -53,7 +55,7 @@ class RingService : Service() {
         }
 
         stopRinging()
-        play(sound, vol, vib)
+        play(sound, vol, vib, fadeSecs)
         handler.postDelayed({
             stopRinging()
             stopSelf()
@@ -95,12 +97,10 @@ class RingService : Service() {
             .build()
     }
 
-    private fun play(sound: String, vol: Int, vib: Boolean) {
+    private fun play(sound: String, vol: Int, vib: Boolean, fadeSecs: Int) {
         if (vib) startVibration()
         if (sound == "Silent") return
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             val mp = MediaPlayer()
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -108,16 +108,44 @@ class RingService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
-            mp.setDataSource(this, uri)
+            // The built-in sounds are shipped as files so the chosen one rings even when the app is closed.
+            // Sounds you added yourself live inside the app, so they fall back to Sunrise here.
+            val name = "snd_" + (if (sound.startsWith("file:")) "sunrise" else sound.lowercase())
+            val id = resources.getIdentifier(name, "raw", packageName)
+            if (id != 0) {
+                val afd = resources.openRawResourceFd(id)
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+            } else {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                mp.setDataSource(this, uri)
+            }
             mp.isLooping = true
-            val v = vol.coerceIn(10, 100) / 100f
-            mp.setVolume(v, v)
+            val target = vol.coerceIn(10, 100) / 100f
+            val start = if (fadeSecs > 0) target * 0.12f else target
+            mp.setVolume(start, start)
             mp.prepare()
             mp.start()
             player = mp
+            if (fadeSecs > 0) fadeIn(mp, start, target, fadeSecs * 1000L)
         } catch (e: Exception) {
             player = null
         }
+    }
+
+    private fun fadeIn(mp: MediaPlayer, from: Float, to: Float, ms: Long) {
+        val begin = System.currentTimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                if (player !== mp) return
+                val f = ((System.currentTimeMillis() - begin).toFloat() / ms).coerceIn(0f, 1f)
+                val v = from + (to - from) * f
+                try { mp.setVolume(v, v) } catch (e: Exception) { return }
+                if (f < 1f) handler.postDelayed(this, 400)
+            }
+        }
+        handler.postDelayed(step, 400)
     }
 
     @Suppress("DEPRECATION")

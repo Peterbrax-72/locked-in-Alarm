@@ -5,7 +5,8 @@ Run it after `npx tauri android init --ci` and before `npx tauri android build`.
 It is safe to run twice. It
   1. copies the Kotlin files in store/android/kotlin into the app's package,
   2. rewrites the generated MainActivity.kt (keeping its package, imports and base class),
-  3. adds the permissions, receivers and service to AndroidManifest.xml.
+  3. copies the alarm sound files into res/raw,
+  4. adds the permissions, receivers and service to AndroidManifest.xml.
 """
 import pathlib
 import re
@@ -74,6 +75,14 @@ activity.write_text(tpl)
 # 2. The other Kotlin files go next to it.
 for src in sorted(TPL.glob("*.kt")):
     (activity.parent / src.name).write_text(src.read_text().replace("__PACKAGE__", pkg))
+
+# 2b. Alarm sounds (rendered from ui/sounds.js) go into res/raw so the service can play them.
+RAW = ROOT / "store" / "android" / "raw"
+if RAW.exists():
+    dest = MAIN / "res" / "raw"
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in sorted(RAW.glob("*.ogg")):
+        (dest / f.name).write_bytes(f.read_bytes())
 
 # 3. Manifest.
 xml = manifest.read_text()
