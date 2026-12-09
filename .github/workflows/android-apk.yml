@@ -60,6 +60,12 @@ jobs:
       - name: Create Android project
         run: npx tauri android init --ci
 
+      # init writes Tauri's default launcher icons, so the icons are generated again into the new project
+      - name: Apply app icon to the Android project
+        run: |
+          npx tauri icon src-tauri/icons/icon.png
+          ls src-tauri/gen/android/app/src/main/res | grep mipmap || true
+
       - name: Add native alarm code
         run: python3 store/android/patch-android.py
 

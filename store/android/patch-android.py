@@ -84,6 +84,15 @@ if RAW.exists():
     for f in sorted(RAW.glob("*.ogg")):
         (dest / f.name).write_bytes(f.read_bytes())
 
+# 2c. Launcher icons: make sure the generated ones replace Tauri's defaults in the Android project.
+ICONS = ROOT / "src-tauri" / "icons" / "android"
+if ICONS.exists():
+    for src in ICONS.rglob("*"):
+        if src.is_file() and src.parent.name.startswith(("mipmap", "drawable", "values")):
+            dst = MAIN / "res" / src.parent.name / src.name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
+
 # 3. Manifest.
 xml = manifest.read_text()
 if MARK not in xml:
