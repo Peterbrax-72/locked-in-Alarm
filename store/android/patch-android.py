@@ -93,6 +93,11 @@ if ICONS.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(src.read_bytes())
 
+# 2d. Use the chosen picture as the whole icon: without the adaptive-icon files Android shows the
+#     plain launcher PNGs (the picture itself) instead of shrinking it inside a mask.
+for xml in (MAIN / "res").glob("mipmap-anydpi*/ic_launcher*.xml"):
+    xml.unlink()
+
 # 3. Manifest.
 xml = manifest.read_text()
 if MARK not in xml:
