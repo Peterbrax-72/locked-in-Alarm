@@ -911,9 +911,18 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     function burst() { playSound(name, vol, true); if (vib) vibrate([250, 120, 250]); }
     burst(); L.iv = setInterval(burst, soundCycle(name));
   }
+  var NAT = window.UnsnoozeNative || null;
   function startLoop(slot, sound, vol, vib) {
     stopLoop(slot);
-    var L = loops[slot] = { iv: 0, src: null, dead: false };
+    var L = loops[slot] = { iv: 0, src: null, dead: false, nat: false };
+    if (NAT && NAT.playAlarm && !isFile(sound) && sound !== 'Silent') {
+      try {
+        NAT.playAlarm(sound, vol, fadeSecs());
+        L.nat = true;
+        if (vib) { vibrate([250, 120, 250]); L.iv = setInterval(function () { vibrate([250, 120, 250]); }, 1100); }
+        return;
+      } catch (e) {}
+    }
     if (!isFile(sound)) { builtinLoop(L, sound, vol, vib); return; }
     loadBuf(sound.slice(5)).then(function (buf) {
       if (L.dead) return;
@@ -929,6 +938,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     var L = loops[slot];
     if (!L) return;
     L.dead = true; clearInterval(L.iv);
+    if (L.nat) { try { NAT.stopAlarm(); } catch (e) {} }
     try { if (L.src) L.src.stop(); } catch (e) {}
     loops[slot] = null; vibrate(0);
   }
@@ -1453,7 +1463,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
       if (!$('list').hidden && $('editor').hidden && $('settings').hidden) render();
     }
     if (testAt) {
-      if (now >= testAt) { testAt = 0; setText($('test'), 'Try a test alarm'); fire(makeAlarm({ label: 'Test alarm' })); return; }
+      if (now >= testAt) { testAt = 0; store.settings.testUsed = true; save(); $('test').hidden = true; fire(makeAlarm({ label: 'Test alarm' })); return; }
       setText($('test'), 'Ringing in ' + Math.ceil((testAt - now) / 1000) + ' s. Tap to cancel');
     }
     if (st.mode === 'idle') checkAlarms(now);
@@ -1893,6 +1903,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
 
   /* ---------- start ---------- */
   if (!load()) { seed(); save(); }
+  $('test').hidden = !!store.settings.testUsed;
   applyLevel(0); setHeat(0); render();
   initTabs(); initSounds(); initWorld(); initStopwatch(); initTimer(); nativeBoot(); initImport(); initAvatar(); initBuddy3D(); initHome();
 })();

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,7 @@ class MainActivity : __SUPER__() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_ALARM
         if (captureRing(intent)) showOverLockScreen()
         askPermissions()
     }
@@ -118,6 +120,13 @@ class MainActivity : __SUPER__() {
 
         @JavascriptInterface
         fun stopRing() = RingService.stop(ctx)
+
+        /** Plays a built-in sound on the alarm stream (alarm volume, loud). */
+        @JavascriptInterface
+        fun playAlarm(sound: String, vol: Int, fadeSecs: Int) = AlarmAudio.play(ctx, sound, vol, fadeSecs)
+
+        @JavascriptInterface
+        fun stopAlarm() = AlarmAudio.stop(ctx)
 
         /** Time (ms) of the next alarm set in another clock app, or 0 if there is none. */
         @JavascriptInterface
