@@ -24,6 +24,7 @@ PERMISSIONS = [
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
+    "android.permission.ACCESS_NOTIFICATION_POLICY",
     "android.permission.RECEIVE_BOOT_COMPLETED",
 ]
 

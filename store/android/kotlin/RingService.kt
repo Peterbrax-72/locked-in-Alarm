@@ -74,6 +74,7 @@ class RingService : Service() {
             ch.description = "Rings when an alarm goes off"
             ch.setSound(null, null)
             ch.enableVibration(false)
+            try { ch.setBypassDnd(true) } catch (e: Exception) {}
             ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             nm.createNotificationChannel(ch)
         }
@@ -98,6 +99,7 @@ class RingService : Service() {
     }
 
     private fun play(sound: String, vol: Int, vib: Boolean, fadeSecs: Int) {
+        AlarmAudio.allowThrough(this)
         if (vib) startVibration()
         if (sound == "Silent") return
         try {
@@ -174,6 +176,7 @@ class RingService : Service() {
         player = null
         vibrator?.cancel()
         vibrator = null
+        AlarmAudio.restoreFilter(this)
     }
 
     override fun onDestroy() {

@@ -3,6 +3,7 @@ package __PACKAGE__
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.app.NotificationManager
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
@@ -18,9 +19,34 @@ object AlarmAudio {
     private var savedVol = -1
     private val handler = Handler(Looper.getMainLooper())
 
+    private var savedFilter = -1
+
+    /** Lets the alarm through Do Not Disturb (needs the one-time "Do Not Disturb access" permission). */
+    fun allowThrough(ctx: Context) {
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (!nm.isNotificationPolicyAccessGranted) return
+            val f = nm.currentInterruptionFilter
+            if (f != NotificationManager.INTERRUPTION_FILTER_ALL && savedFilter < 0) {
+                savedFilter = f
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+            }
+        } catch (e: Exception) {}
+    }
+
+    fun restoreFilter(ctx: Context) {
+        if (savedFilter < 0) return
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(savedFilter)
+        } catch (e: Exception) {}
+        savedFilter = -1
+    }
+
     @Synchronized
     fun play(ctx: Context, sound: String, vol: Int, fadeSecs: Int) {
         stop(ctx)
+        allowThrough(ctx)
         try {
             val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
@@ -82,5 +108,6 @@ object AlarmAudio {
             } catch (e: Exception) {}
             savedVol = -1
         }
+        restoreFilter(ctx)
     }
 }

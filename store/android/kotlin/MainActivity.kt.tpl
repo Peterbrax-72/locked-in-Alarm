@@ -89,6 +89,14 @@ class MainActivity : __SUPER__() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
         }
+        run {
+            val nm = getSystemService(NotificationManager::class.java)
+            val prefs = getSharedPreferences("unsnooze", Context.MODE_PRIVATE)
+            if (!nm.isNotificationPolicyAccessGranted && !prefs.getBoolean("asked_dnd", false)) {
+                prefs.edit().putBoolean("asked_dnd", true).apply()
+                try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) } catch (e: Exception) {}
+            }
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             val nm = getSystemService(NotificationManager::class.java)
             val prefs = getSharedPreferences("unsnooze", Context.MODE_PRIVATE)
