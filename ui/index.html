@@ -1125,7 +1125,9 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
       $('edPresets').appendChild(b);
     });
   })();
-  $('edTime').addEventListener('input', function () { if (this.value) { ed.a.time = this.value; updateSummary(); } });
+  ['input', 'change', 'blur'].forEach(function (ev) {
+    $('edTime').addEventListener(ev, function () { if (this.value) { ed.a.time = this.value; updateSummary(); } });
+  });
   $('edLabel').addEventListener('input', function () { ed.a.label = this.value.trim(); });
   $('edVol').addEventListener('input', function () { ed.a.vol = +this.value; setText($('edVolVal'), this.value + '%'); });
   $('edVol').addEventListener('change', function () { preview(ed.a.sound, ed.a.vol); });
@@ -1135,6 +1137,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
   $('edClose').addEventListener('click', function () { closeSheet('editor'); });
   $('edSave').addEventListener('click', function () {
     var a = ed.a;
+    if ($('edTime').value) a.time = $('edTime').value;
     a.on = true; a.armedAt = Date.now(); a.skipTs = 0;
     if (ed.id) { for (var i = 0; i < store.alarms.length; i++) if (store.alarms[i].id === ed.id) store.alarms[i] = a; }
     else store.alarms.push(a);
