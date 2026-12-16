@@ -136,6 +136,19 @@ class MainActivity : __SUPER__() {
         @JavascriptInterface
         fun stopAlarm() = AlarmAudio.stop(ctx)
 
+        /** Report for the "Check alarms" button. */
+        @JavascriptInterface
+        fun diag(): String = AlarmStore.diag(ctx)
+
+        /** Rings through the real alarm path in [secs] seconds, to test with the app closed. */
+        @JavascriptInterface
+        fun testRing(secs: Int) {
+            val j = JSONObject()
+            j.put("id", "check"); j.put("label", "Alarm check"); j.put("ts", System.currentTimeMillis() + secs * 1000L)
+            j.put("snoozes", 0); j.put("lost", 0); j.put("sound", "Sunrise"); j.put("vol", 80); j.put("vib", true); j.put("fade", 0)
+            AlarmStore.scheduleSnooze(ctx, j.toString())
+        }
+
         /** Time (ms) of the next alarm set in another clock app, or 0 if there is none. */
         @JavascriptInterface
         fun nextClockAlarm(): Long = AlarmStore.nextOtherAlarm(ctx)

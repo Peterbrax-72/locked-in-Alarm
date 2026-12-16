@@ -603,6 +603,11 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
         <div><span class="row-label">Gentle wake-up</span><p class="row-hint">The alarm starts quiet and fades in over 30 seconds.</p></div>
         <button class="switch" id="stFade" type="button" role="switch" aria-checked="true" aria-label="Gentle wake-up"></button>
       </div>
+      <div class="row stack" id="chkRow" hidden>
+        <div><span class="row-label">Alarm check</span><p class="row-hint">Shows what Android has scheduled. The test rings in 15 seconds, so close the app straight after tapping it.</p></div>
+        <div class="chips"><button class="chip" id="chkBtn" type="button">Check alarms</button><button class="chip" id="chkRing" type="button">Test ring in 15 s</button></div>
+        <pre id="chkOut" style="white-space:pre-wrap;font-size:12px;margin:8px 0 0" hidden></pre>
+      </div>
       <div class="row">
         <div><span class="row-label">Demo speed</span><p class="row-hint">Snoozes last 8 seconds, so you can try it quickly.</p></div>
         <button class="switch" id="stDemo" type="button" role="switch" aria-checked="true" aria-label="Demo speed"></button>
@@ -1014,6 +1019,12 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
     toast('Skipped ' + dayLabel(n.ts).toLowerCase() + '. It will ring the next time after that.');
   });
   $('add').addEventListener('click', function () { ensureAudio(); openEditor(null); });
+  (function () {
+    var n = window.UnsnoozeNative; if (!n || !n.diag) return;
+    $('chkRow').hidden = false;
+    $('chkBtn').addEventListener('click', function () { var o = $('chkOut'); o.hidden = false; try { o.textContent = n.diag(); } catch (e) { o.textContent = 'Could not read: ' + e; } });
+    $('chkRing').addEventListener('click', function () { try { n.testRing(15); toast('Test alarm set. Close the app now.'); } catch (e) { toast('Could not set the test: ' + e); } });
+  })();
   $('test').addEventListener('click', function () {
     ensureAudio();
     testAt = testAt ? 0 : Date.now() + 5000;
@@ -1860,7 +1871,7 @@ body.b3d .chr, body.b3d .av-pick { display: none; }
         times.push(ts); cur = ts;
         if (!a.days.length) break;
       }
-      if (times.length) list.push({ id: a.id, label: a.label || 'Alarm', sound: a.sound, vol: a.vol, vib: a.vib, times: times });
+      if (times.length) list.push({ id: a.id, label: a.label || 'Alarm', sound: a.sound, vol: a.vol, vib: a.vib, fade: (store.settings.fade === false ? 0 : 30), times: times });
     });
     var json = JSON.stringify(list);
     if (json === lastSync) return;

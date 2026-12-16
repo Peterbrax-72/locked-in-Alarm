@@ -40,6 +40,7 @@ class RingService : Service() {
             return START_NOT_STICKY
         }
         val extras = intent?.extras
+        AlarmStore.log(this, "ring service started")
         val label = extras?.getString("ring_label") ?: "Alarm"
         val sound = extras?.getString("ring_sound") ?: "Beacon"
         val vol = extras?.getInt("ring_vol", 80) ?: 80
@@ -55,6 +56,7 @@ class RingService : Service() {
                 startForeground(NOTIF_ID, notification)
             }
         } catch (e: Exception) {
+            AlarmStore.log(this, "startForeground FAILED: " + e.javaClass.simpleName + " " + e.message)
             // Keep going: still try to play and vibrate even if the system refused the notification.
         }
 
@@ -136,6 +138,7 @@ class RingService : Service() {
             player = mp
             if (fadeSecs > 0) fadeIn(mp, start, target, fadeSecs * 1000L)
         } catch (e: Exception) {
+            AlarmStore.log(this, "sound FAILED: " + e.javaClass.simpleName + " " + e.message)
             player = null
         }
     }

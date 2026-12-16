@@ -5,6 +5,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,6 +25,36 @@ object AlarmStore {
 
     private fun flags(): Int =
         PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+
+    private fun fmt(t: Long) = SimpleDateFormat("d MMM HH:mm", Locale.US).format(Date(t))
+
+    fun log(ctx: Context, msg: String) {
+        try {
+            val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val line = SimpleDateFormat("d MMM HH:mm:ss", Locale.US).format(Date()) + "  " + msg
+            val old = (sp.getString("log", "") ?: "").split("\n").filter { it.isNotBlank() }.takeLast(14)
+            sp.edit().putString("log", (old + line).joinToString("\n")).apply()
+        } catch (e: Exception) {}
+    }
+
+    /** Plain-text report for the "Check alarms" button. */
+    fun diag(ctx: Context): String {
+        val sb = StringBuilder()
+        val fmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.US)
+        val am = alarmManager(ctx)
+        val n = load(ctx).length()
+        sb.append("Alarms synced to Android: ").append(n).append("\n")
+        val next = try { am.nextAlarmClock } catch (e: Exception) { null }
+        sb.append("Next alarm Android has: ").append(if (next == null) "none" else fmt.format(Date(next.triggerTime))).append("\n")
+        if (Build.VERSION.SDK_INT >= 31) sb.append("Exact alarms allowed: ").append(am.canScheduleExactAlarms()).append("\n")
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        sb.append("Notifications on: ").append(if (Build.VERSION.SDK_INT >= 24) nm.areNotificationsEnabled() else true).append("\n")
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        sb.append("Battery unrestricted: ").append(pm.isIgnoringBatteryOptimizations(ctx.packageName)).append("\n")
+        val lg = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("log", "") ?: ""
+        sb.append("\nLog:\n").append(if (lg.isBlank()) "(empty)" else lg)
+        return sb.toString()
+    }
 
     private fun alarmManager(ctx: Context) = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -75,7 +108,12 @@ object AlarmStore {
             return
         }
         val pi = PendingIntent.getBroadcast(ctx, REQ_NEXT, ringIntent(ctx, pick, bestTs, false, 0, 0), flags())
-        am.setAlarmClock(AlarmManager.AlarmClockInfo(bestTs, showIntent(ctx)), pi)
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(bestTs, showIntent(ctx)), pi)
+            log(ctx, "scheduled " + fmt(bestTs) + " (" + pick.optString("label") + ")")
+        } catch (e: Exception) {
+            log(ctx, "schedule FAILED: " + e.javaClass.simpleName + " " + e.message)
+        }
     }
 
     /** One extra alarm for the end of a snooze. Carries the snooze count so the UI can pick up where it left off. */
@@ -90,7 +128,12 @@ object AlarmStore {
         val pi = PendingIntent.getBroadcast(
             ctx, REQ_SNOOZE, ringIntent(ctx, o, ts, true, o.optInt("snoozes"), o.optInt("lost")), flags()
         )
-        alarmManager(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(ts, showIntent(ctx)), pi)
+        try {
+            alarmManager(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(ts, showIntent(ctx)), pi)
+            log(ctx, "snooze/test scheduled " + fmt(ts))
+        } catch (e: Exception) {
+            log(ctx, "snooze schedule FAILED: " + e.javaClass.simpleName + " " + e.message)
+        }
     }
 
     /** Removes our own next-alarm entry, so the system's next alarm clock can only be one from another app. */
