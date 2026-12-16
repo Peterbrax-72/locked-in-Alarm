@@ -65,9 +65,15 @@ object AlarmAudio {
             )
             val id = ctx.resources.getIdentifier("snd_" + sound.lowercase(), "raw", ctx.packageName)
             val rid = if (id != 0) id else ctx.resources.getIdentifier("snd_sunrise", "raw", ctx.packageName)
-            val afd = ctx.resources.openRawResourceFd(rid)
-            mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            afd.close()
+            if (rid != 0) {
+                val afd = ctx.resources.openRawResourceFd(rid)
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+            } else {
+                val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                    ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+                mp.setDataSource(ctx, uri)
+            }
             mp.isLooping = true
             val target = vol.coerceIn(30, 100) / 100f
             val start = if (fadeSecs > 0) target * 0.12f else target

@@ -84,6 +84,11 @@ if RAW.exists():
     dest.mkdir(parents=True, exist_ok=True)
     for f in sorted(RAW.glob("*.ogg")):
         (dest / f.name).write_bytes(f.read_bytes())
+    # Release builds strip resources that are only looked up by name; keep the sounds.
+    (dest / "keep.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/snd_*" tools:shrinkMode="strict" />\n'
+    )
 
 # 2c. Launcher icons: make sure the generated ones replace Tauri's defaults in the Android project.
 ICONS = ROOT / "src-tauri" / "icons" / "android"

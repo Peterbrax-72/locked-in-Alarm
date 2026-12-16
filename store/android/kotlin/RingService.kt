@@ -48,10 +48,14 @@ class RingService : Service() {
         val fadeSecs = (extras?.getInt("ring_fade", 30) ?: 30).let { if (snoozes > 0) minOf(it, 8) else it }
 
         val notification = buildNotification(label, extras)
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
+        } catch (e: Exception) {
+            // Keep going: still try to play and vibrate even if the system refused the notification.
         }
 
         stopRinging()
